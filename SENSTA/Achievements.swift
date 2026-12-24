@@ -199,27 +199,27 @@ private struct AchievementCelebrationCard: View {
           VStack(spacing: 8) {
             Text("새로운 업적")
               .font(.subheadline.weight(.semibold))
-              .foregroundStyle(.secondary)
+              .foregroundStyle(SenstaTheme.secondary)
             Text(badge.name.nuboPlainText)
               .font(.title2.weight(.bold))
               .multilineTextAlignment(.center)
               .accessibilityIdentifier("achievement-name")
             Text(badge.description.nuboPlainText)
               .font(.body)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(SenstaTheme.secondary)
               .multilineTextAlignment(.center)
               .fixedSize(horizontal: false, vertical: true)
             if remainingCount > 1 {
               Text("확인할 새 업적이 \(remainingCount)개 있어요")
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(SenstaTheme.secondary)
             }
           }
 
           if let message = account.achievements.acknowledgementMessage {
             Label(message, systemImage: "wifi.exclamationmark")
               .font(.footnote)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(SenstaTheme.secondary)
               .fixedSize(horizontal: false, vertical: true)
               .accessibilityIdentifier("achievement-error")
           }
@@ -251,7 +251,7 @@ private struct AchievementCelebrationCard: View {
               .foregroundStyle(SenstaTheme.onPrimary)
               .frame(maxWidth: .infinity, minHeight: 48)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.senstaProminent)
             .disabled(account.achievements.isChecking || account.achievements.isAcknowledging)
             .accessibilityIdentifier("achievement-confirm")
 

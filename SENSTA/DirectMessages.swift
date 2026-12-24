@@ -515,10 +515,10 @@ private struct DirectMessageThreadRow: View {
           Text(thread.partner.name).font(.headline).lineLimit(1)
           Spacer(minLength: 8)
           Text(thread.sentAt, format: .relative(presentation: .named))
-            .font(.caption2).foregroundStyle(.secondary)
+            .font(.caption2).foregroundStyle(SenstaTheme.secondary)
         }
         Text(thread.latestText.isEmpty ? "새 메시지" : thread.latestText)
-          .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+          .font(.subheadline).foregroundStyle(SenstaTheme.secondary).lineLimit(2)
       }
     }
     .padding(.vertical, 6)
@@ -642,7 +642,7 @@ struct DirectMessageView: View {
         VStack(alignment: .leading, spacing: 8) {
           if let error = model.sendError {
             Label(error, systemImage: "exclamationmark.circle")
-              .font(.caption).foregroundStyle(.secondary)
+              .font(.caption).foregroundStyle(SenstaTheme.secondary)
               .fixedSize(horizontal: false, vertical: true)
               .accessibilityIdentifier("direct-message-send-error")
           }
@@ -670,10 +670,12 @@ struct DirectMessageView: View {
             Label("개인정보는 메시지로 공유하지 마세요.", systemImage: "lock.shield")
             Spacer()
             Text("\(model.draftLength.formatted())/2,000")
-              .foregroundStyle(model.draftLength > 2_000 ? Color.red : Color.secondary)
+              .foregroundStyle(
+                model.draftLength > 2_000 ? SenstaTheme.error : SenstaTheme.secondary
+              )
               .accessibilityLabel("메시지 길이 \(model.draftLength), 최대 2,000자")
           }
-          .font(.caption2).foregroundStyle(.secondary)
+          .font(.caption2).foregroundStyle(SenstaTheme.secondary)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -828,7 +830,7 @@ struct DirectMessageView: View {
         Text(DirectMessageHashtags.linkedText(message.text))
           .font(.body)
           .foregroundStyle(mine ? palette.onOutgoing : palette.onIncoming)
-          .tint(mine ? palette.onOutgoing : Color.accentColor)
+          .tint(mine ? palette.onOutgoing : SenstaTheme.primary)
           .fixedSize(horizontal: false, vertical: true)
           .environment(
             \.openURL,

@@ -174,7 +174,7 @@ struct PhotographerView: View {
                           image.resizable().scaledToFill()
                         } else {
                           Rectangle().fill(SenstaTheme.container).overlay {
-                            Image(systemName: "photo").foregroundStyle(.tertiary)
+                            Image(systemName: "photo").foregroundStyle(SenstaTheme.outline)
                           }
                         }
                       }.frame(width: width, height: width * 1.25).clipped()
@@ -184,14 +184,14 @@ struct PhotographerView: View {
                 }
               }
               if profile.unavailableCount > 0 {
-                Text("일부 작품을 불러오지 못했어요.").font(.caption).foregroundStyle(.secondary)
+                Text("일부 작품을 불러오지 못했어요.").font(.caption).foregroundStyle(SenstaTheme.secondary)
                 retry
               }
             }
           }
           if model.isLoading { ProgressView("사진가의 작품을 불러오는 중…").frame(maxWidth: .infinity) }
           if let error = model.error {
-            Text(error).foregroundStyle(.secondary)
+            Text(error).foregroundStyle(SenstaTheme.secondary)
             retry
           }
         }.padding(16)
@@ -207,7 +207,7 @@ struct PhotographerView: View {
             Date(timeIntervalSince1970: Double(badge.earnedAt) / 1000),
             format: .dateTime.year().month().day()
           )
-          .font(.caption).foregroundStyle(.secondary)
+          .font(.caption).foregroundStyle(SenstaTheme.secondary)
         }
         Button("닫기") { selectedBadge = nil }.padding(.top, 8)
       }.padding(24).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
@@ -263,7 +263,7 @@ struct PhotographerView: View {
       }
       if profile.summary == nil {
         HStack {
-          Text("통계를 불러오지 못했어요.").font(.caption).foregroundStyle(.secondary)
+          Text("통계를 불러오지 못했어요.").font(.caption).foregroundStyle(SenstaTheme.secondary)
           Button("재시도") { Task { await model.load(userID: writer.id, service: service) } }.font(
             .caption)
         }
@@ -275,7 +275,7 @@ struct PhotographerView: View {
   private func metric(_ name: String, value: Int?) -> some View {
     VStack(alignment: .center, spacing: 6) {
       Text(value.map { $0.formatted() } ?? "—").font(.title2.weight(.semibold)).monospacedDigit()
-      Text(name).font(.caption).foregroundStyle(.secondary)
+      Text(name).font(.caption).foregroundStyle(SenstaTheme.secondary)
     }.frame(maxWidth: .infinity)
       .multilineTextAlignment(.center)
       .accessibilityElement(children: .ignore)
@@ -288,10 +288,10 @@ struct PhotographerView: View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
         Text("업적").font(.headline).accessibilityAddTraits(.isHeader)
-        Text("\(badges.count)").font(.subheadline).foregroundStyle(.secondary)
+        Text("\(badges.count)").font(.subheadline).foregroundStyle(SenstaTheme.secondary)
       }
       if badges.isEmpty {
-        Text("사진과 이야기를 나누며 업적을 쌓아가고 있어요.").font(.subheadline).foregroundStyle(.secondary)
+        Text("사진과 이야기를 나누며 업적을 쌓아가고 있어요.").font(.subheadline).foregroundStyle(SenstaTheme.secondary)
       } else {
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(alignment: .top, spacing: 12) {
@@ -331,13 +331,14 @@ struct PhotographerView: View {
         if case .success(let image) = phase {
           image.resizable().scaledToFill()
         } else {
-          Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.tertiary)
+          Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(
+            SenstaTheme.outline)
         }
       }.frame(width: 64, height: 64).clipShape(Circle()).accessibilityHidden(true)
       Text(profile.writer.name).font(.title2.weight(.semibold)).accessibilityIdentifier(
         "photographer-name")
       if !profile.signature.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-        Text(profile.signature).font(.subheadline).foregroundStyle(.secondary).fixedSize(
+        Text(profile.signature).font(.subheadline).foregroundStyle(SenstaTheme.secondary).fixedSize(
           horizontal: false, vertical: true)
       }
       if let account, account.user != nil, account.user?.uid != profile.writer.id {
@@ -352,7 +353,7 @@ struct PhotographerView: View {
             Label("1:1 메시지", systemImage: "bubble.left.and.bubble.right")
               .frame(maxWidth: .infinity, minHeight: 44)
           }
-          .buttonStyle(.borderedProminent)
+          .buttonStyle(.senstaProminent)
           .accessibilityIdentifier("photographer-direct-message")
         }
 
@@ -385,7 +386,7 @@ struct PhotographerView: View {
             .frame(maxWidth: .infinity, minHeight: 44)
           }
           .buttonStyle(.bordered)
-          .tint(isBlocked ? .accentColor : .red)
+          .tint(isBlocked ? SenstaTheme.primary : SenstaTheme.error)
           .disabled(safetyState?.isLoading == true || safetyState?.isMutating == true)
           .accessibilityIdentifier("photographer-block")
         }
@@ -396,7 +397,7 @@ struct PhotographerView: View {
         }
         if let error = safetyState?.error {
           VStack(alignment: .leading, spacing: 6) {
-            Text(error).font(.caption).foregroundStyle(.secondary)
+            Text(error).font(.caption).foregroundStyle(SenstaTheme.secondary)
             Button("상태 다시 확인") {
               Task {
                 await account.userSafety.load(

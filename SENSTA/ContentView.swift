@@ -8,9 +8,12 @@ struct ContentView: View {
   @State private var showUpload = false
   @State private var showAchievementProfile = false
   @State private var selectedPostID: Int?
+  @State private var newsRoute: NewsRoute?
+  @State private var headlines: [PhotoPost] = []
   @State private var selectedMessageUserID: Int?
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.newsService) private var newsService
   var account: AccountSession? = nil
   private let detailService: any PhotoPostDetailServing
   private let feedService: any PhotoFeedServing
@@ -47,7 +50,7 @@ struct ContentView: View {
             Button("다시 시도") {
               Task { await model.retry() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.senstaProminent)
           }
         case .loaded(let posts):
           let visiblePosts = posts.filter {
@@ -61,17 +64,21 @@ struct ContentView: View {
                 Text("새로운 사진을 기다리거나 다시 확인해 주세요.")
               } actions: {
                 Button("새로고침") { Task { await model.refresh() } }
-                  .buttonStyle(.borderedProminent)
+                  .buttonStyle(.senstaProminent)
               }
             } else {
               PhotoFeedList(
                 posts: visiblePosts,
+                boardID: model.boardID,
+                topInset: headlines.isEmpty ? 52 : 106,
                 isLoadingMore: model.isLoadingMore,
                 loadMoreError: model.loadMoreError,
                 onOpenPost: { selectedPostID = $0 },
                 onOpenSearch: { showSearch = true },
+                onLogin: { showAccount = true },
                 onRefresh: {
                   await model.refresh()
+                  await loadHeadlines()
                   if let account, account.user != nil {
                     await notificationCenter.load(using: account, force: true)
                     await account.achievements.check(using: account)
@@ -92,52 +99,57 @@ struct ContentView: View {
               .padding()
               .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
               .padding()
+              .padding(.top, headlines.isEmpty ? 44 : 98)
               .accessibilityIdentifier("photo-feed-refresh-error")
             }
           }
-          .overlay(alignment: .topTrailing) {
-            HStack(spacing: 10) {
-              if let account {
-                Button {
-                  showAccount = true
-                } label: {
-                  if account.user != nil {
-                    if account.profileURL != nil {
-                      AccountAvatar(url: account.profileURL, size: 36)
-                        .frame(width: 44, height: 44)
-                        .background(.black.opacity(0.25), in: Circle())
+          .overlay(alignment: .top) {
+            VStack(alignment: .trailing, spacing: 10) {
+              HStack(spacing: 10) {
+                if let account {
+                  Button {
+                    showAccount = true
+                  } label: {
+                    if account.user != nil {
+                      if account.profileURL != nil {
+                        AccountAvatar(url: account.profileURL, size: 36)
+                          .frame(width: 44, height: 44)
+                          .background(.black.opacity(0.25), in: Circle())
+                      } else {
+                        Image(systemName: "person.crop.circle")
+                          .font(.title2.weight(.regular))
+                          .foregroundStyle(.white)
+                          .frame(width: 44, height: 44)
+                          .background(.black.opacity(0.25), in: Circle())
+                          .accessibilityIdentifier("photo-feed-account-without-profile")
+                      }
                     } else {
-                      Image(systemName: "person.crop.circle")
-                        .font(.title2.weight(.regular))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(.black.opacity(0.25), in: Circle())
-                        .accessibilityIdentifier("photo-feed-account-without-profile")
+                      Image(systemName: "ipad.and.arrow.forward")
+                        .environment(\.layoutDirection, .leftToRight)
+                        .font(.body.weight(.medium)).foregroundStyle(.white)
+                        .frame(width: 44, height: 44).background(.black.opacity(0.25), in: Circle())
                     }
-                  } else {
-                    Image(systemName: "ipad.and.arrow.forward")
-                      .environment(\.layoutDirection, .leftToRight)
-                      .font(.body.weight(.medium)).foregroundStyle(.white)
-                      .frame(width: 44, height: 44).background(.black.opacity(0.25), in: Circle())
-                  }
-                }.accessibilityLabel(account.user == nil ? "로그인" : "내 계정")
-                  .accessibilityValue(account.user == nil ? "로그아웃 상태" : "로그인 상태")
-                  .accessibilityIdentifier("photo-feed-account")
-              }
-              if let account, account.user != nil {
-                NavigationLink {
-                  PhotoNotificationsView(
-                    center: notificationCenter, account: account, detailService: detailService,
-                    feedService: feedService, pushNotifications: pushNotifications)
-                } label: {
-                  PhotoNotificationBell(hasUnread: notificationCenter.hasUnread)
+                  }.accessibilityLabel(account.user == nil ? "로그인" : "내 계정")
+                    .accessibilityValue(account.user == nil ? "로그아웃 상태" : "로그인 상태")
+                    .accessibilityIdentifier("photo-feed-account")
                 }
-                .accessibilityLabel(notificationCenter.hasUnread ? "읽지 않은 알림" : "알림")
-                .accessibilityValue(notificationCenter.hasUnread ? "새 알림 있음" : "새 알림 없음")
-                .accessibilityIdentifier("photo-feed-notifications")
+                if let account, account.user != nil {
+                  NavigationLink {
+                    PhotoNotificationsView(
+                      center: notificationCenter, account: account, detailService: detailService,
+                      feedService: feedService, pushNotifications: pushNotifications)
+                  } label: {
+                    PhotoNotificationBell(hasUnread: notificationCenter.hasUnread)
+                  }
+                  .accessibilityLabel(notificationCenter.hasUnread ? "읽지 않은 알림" : "알림")
+                  .accessibilityValue(notificationCenter.hasUnread ? "새 알림 있음" : "새 알림 없음")
+                  .accessibilityIdentifier("photo-feed-notifications")
+                }
               }
+              HomeNewsTicker(headlines: headlines) { newsRoute = $0 }
             }
-            .padding(.trailing, 16)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.horizontal, 16)
             .padding(.top, 8)
           }
           .overlay(alignment: .bottom) {
@@ -182,6 +194,11 @@ struct ContentView: View {
           model.apply(change)
           Task { await model.refresh() }
         }
+        // 상세가 열린 채 다른 알림을 누르면 이전 글이 남지 않도록 글마다 화면을 새로 만든다.
+        .id(postID)
+      }
+      .navigationDestination(item: $newsRoute) { route in
+        NewsRouteView(route: route, detailService: detailService).id(route)
       }
       .navigationDestination(isPresented: $showSearch) {
         PhotoSearchView(service: activeFeedService, detailService: detailService)
@@ -227,6 +244,7 @@ struct ContentView: View {
     .task {
       await model.loadIfNeeded()
     }
+    .task(id: account?.sessionIdentity) { await loadHeadlines() }
     .task(id: account?.sessionIdentity) {
       guard let account, account.user != nil else {
         notificationCenter.reset()
@@ -265,10 +283,22 @@ struct ContentView: View {
     switch destination {
     case .post(let postID):
       selectedPostID = postID
+    case .news(let postID):
+      newsRoute = .article(postID)
     case .directMessage(let userID):
       selectedMessageUserID = userID
     }
     pushNotifications.clearDestination()
+  }
+
+  /// 홈에 흘려 보낼 최신 소식. 실패해도 사진 감상을 방해하지 않고 이전 제목을 유지한다.
+  private func loadHeadlines() async {
+    let service: any PhotoFeedServing =
+      if let account {
+        AccountPhotoFeedService(fallback: newsService, account: account, board: .news)
+      } else { newsService }
+    guard let page = try? await service.fetchPage(1) else { return }
+    headlines = Array(page.posts.prefix(5))
   }
 
   private var activeFeedService: any PhotoFeedServing {
@@ -279,10 +309,13 @@ struct ContentView: View {
 
 private struct PhotoFeedList: View {
   let posts: [PhotoPost]
+  let boardID: Int?
+  let topInset: CGFloat
   let isLoadingMore: Bool
   let loadMoreError: String?
   let onOpenPost: @MainActor @Sendable (Int) -> Void
   let onOpenSearch: @MainActor @Sendable () -> Void
+  let onLogin: @MainActor @Sendable () -> Void
   let onRefresh: @MainActor @Sendable () async -> Void
   let onLoadMore: @MainActor @Sendable (Int) async -> Void
   let onRetryLoadMore: @MainActor @Sendable () async -> Void
@@ -305,10 +338,13 @@ private struct PhotoFeedList: View {
           ForEach(Array(posts.enumerated()), id: \.element.id) { index, post in
             PhotoFeedCard(
               post: post,
+              boardID: boardID,
+              isCurrent: (visiblePostID ?? posts.first?.id) == post.id,
               size: viewportSize,
               safeAreaInsets: geometry.safeAreaInsets,
               onOpenPost: { onOpenPost(post.id) },
-              onOpenSearch: onOpenSearch
+              onOpenSearch: onOpenSearch,
+              onLogin: onLogin
             )
             .frame(width: viewportSize.width, height: viewportSize.height)
             .id(post.id)
@@ -344,7 +380,7 @@ private struct PhotoFeedList: View {
           .font(.subheadline)
           .padding()
           .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-          .padding(.top, geometry.safeAreaInsets.top + 44)
+          .padding(.top, geometry.safeAreaInsets.top + topInset)
           .padding(.horizontal)
           .opacity(isLoadingMore || loadMoreError != nil ? 1 : 0)
         }
@@ -370,11 +406,17 @@ private struct PhotoFeedList: View {
 
 private struct PhotoFeedCard: View {
   @Environment(\.accountSession) private var account
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var burst = 0
+  @State private var isZoomed = false
   let post: PhotoPost
+  let boardID: Int?
+  let isCurrent: Bool
   let size: CGSize
   let safeAreaInsets: EdgeInsets
   let onOpenPost: @MainActor @Sendable () -> Void
   let onOpenSearch: @MainActor @Sendable () -> Void
+  let onLogin: @MainActor @Sendable () -> Void
 
   var body: some View {
     ZStack(alignment: .topLeading) {
@@ -393,24 +435,24 @@ private struct PhotoFeedCard: View {
       .frame(maxHeight: .infinity, alignment: .bottom)
       .allowsHitTesting(false)
 
-      Button(action: onOpenPost) {
-        Color.clear
-          .contentShape(Rectangle())
-          .frame(width: size.width, height: size.height)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("\(post.writer.name)의 \(post.title)")
-      .accessibilityIdentifier("photo-feed-card")
+      Color.clear
+        .frame(width: size.width, height: size.height)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2, perform: leaveLike)
+        .onTapGesture(perform: onOpenPost)
+        .accessibilityElement()
+        .accessibilityLabel("\(post.writer.name)의 \(post.title)")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, onOpenPost)
+        .accessibilityAction(named: "좋아요 남기기", leaveLike)
+        .accessibilityIdentifier("photo-feed-card")
 
-      Image("SenstaWordmark")
-        .renderingMode(.template)
-        .resizable()
-        .scaledToFit()
-        .frame(width: 61, height: 14)
-        .foregroundStyle(.white.opacity(0.6))
+      Text("SENSTA")
+        .font(.custom(SenstaTheme.displayFontName, fixedSize: 20))
+        .foregroundStyle(.white)
         .padding(.leading, 18)
-        .padding(.top, safeAreaInsets.top + 14)
-        .accessibilityLabel("SENSTA")
+        .padding(.top, safeAreaInsets.top + 16)
+        .allowsHitTesting(false)
         .accessibilityIdentifier("sensta-feed-wordmark")
 
       VStack(alignment: .leading, spacing: 12) {
@@ -418,7 +460,7 @@ private struct PhotoFeedCard: View {
           .allowsHitTesting(false)
 
         Text(post.title)
-          .font(.title3.weight(.semibold))
+          .font(SenstaTheme.display(23, relativeTo: .title2))
           .foregroundStyle(.white)
           .lineLimit(2)
           .fixedSize(horizontal: false, vertical: true)
@@ -439,19 +481,48 @@ private struct PhotoFeedCard: View {
             .accessibilityIdentifier("photo-feed-search")
           }
 
-        counts
-          .font(.caption)
-          .allowsHitTesting(false)
+        PostReactionBar(
+          post: post, boardID: boardID, account: account, maxKinds: 3,
+          identifier: { "photo-feed-\($0)-\(post.id)" }, onLogin: onLogin
+        )
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+
+        countLabel(
+          "bubble.right", count: account?.commentCounts[post.id] ?? post.commentCount, name: "댓글"
+        )
+        .font(.caption)
+        .accessibilityIdentifier("photo-feed-comments-\(post.id)")
+        .allowsHitTesting(false)
       }
       .padding(.horizontal, 18)
       .padding(.bottom, safeAreaInsets.bottom + 72)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+
+      ReactionBurst(emoji: (reactions.mine ?? .like).emoji, trigger: burst)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
     }
     .frame(width: size.width, height: size.height)
     .background(Color.black)
     .clipped()
     .contentShape(Rectangle())
     .accessibilityElement(children: .contain)
+  }
+
+  private var reactions: ReactionState {
+    account?.postReactions.state(for: post) ?? post.reactions
+  }
+
+  /// 두 번 누르기는 남기기만 한다. 이미 남긴 리액션을 바꾸거나 취소하지 않는다.
+  private func leaveLike() {
+    guard let account, account.user != nil else {
+      onLogin()
+      return
+    }
+    burst += 1
+    guard reactions.mine == nil, let boardID else { return }
+    Task { await account.postReactions.set(.like, post: post, boardID: boardID, account: account) }
   }
 
   private var writerHeader: some View {
@@ -502,20 +573,6 @@ private struct PhotoFeedCard: View {
     }
   }
 
-  private var counts: some View {
-    HStack(spacing: 16) {
-      countLabel(
-        account?.postLikes.states[post.id]?.isLiked == true ? "heart.fill" : "heart",
-        count: account?.postLikes.counts[post.id] ?? post.likeCount, name: "좋아요"
-      )
-      .accessibilityIdentifier("photo-feed-like-\(post.id)")
-      countLabel(
-        "bubble.right", count: account?.commentCounts[post.id] ?? post.commentCount, name: "댓글"
-      )
-      .accessibilityIdentifier("photo-feed-comments-\(post.id)")
-    }
-  }
-
   private var cover: some View {
     ZStack {
       Color.secondary.opacity(0.12)
@@ -530,6 +587,7 @@ private struct PhotoFeedCard: View {
               .resizable()
               .scaledToFill()
               .frame(width: size.width, height: size.height)
+              .scaleEffect(isZoomed ? 1.06 : 1)
           case .failure:
             missingPhoto
           }
@@ -539,20 +597,61 @@ private struct PhotoFeedCard: View {
       }
     }
     .frame(width: size.width, height: size.height)
+    // 넘길 때 페이지보다 덜 움직여 깊이를 준다. 드러나는 빈 부분은 항상 화면 밖에 있다.
+    .visualEffect { [reduceMotion] content, proxy in
+      content.offset(
+        y: reduceMotion ? 0 : -proxy.frame(in: .scrollView(axis: .vertical)).minY * 0.25)
+    }
     .clipped()
-    .accessibilityLabel(post.title)
+    // 멈춰 있는 사진은 아주 천천히 다가온다.
+    .onChange(of: isCurrent && !reduceMotion, initial: true) { _, zooms in
+      withAnimation(zooms ? .easeOut(duration: 9) : nil) { isZoomed = zooms }
+    }
+    .accessibilityHidden(true)
   }
 
   private var missingPhoto: some View {
     Image(systemName: "photo")
       .font(.largeTitle)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(.white.opacity(0.6))
   }
 
   private func countLabel(_ systemImage: String, count: Int, name: String) -> some View {
     Label(count.formatted(.number.notation(.compactName)), systemImage: systemImage)
       .foregroundStyle(.white.opacity(0.86))
       .accessibilityLabel("\(name) \(count)개")
+  }
+}
+
+/// 사진을 두 번 누르면 가운데에서 튀어나왔다가 사라지는 리액션.
+private struct ReactionBurst: View {
+  let emoji: String
+  let trigger: Int
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private struct Frame {
+    var scale = 1.0
+    var opacity = 0.0
+  }
+
+  var body: some View {
+    Text(emoji)
+      .font(.system(size: 96))
+      .accessibilityHidden(true)
+      .keyframeAnimator(initialValue: Frame(), trigger: trigger) { [reduceMotion] content, frame in
+        content.scaleEffect(reduceMotion ? 1 : frame.scale).opacity(frame.opacity)
+      } keyframes: { _ in
+        KeyframeTrack(\.scale) {
+          MoveKeyframe(0.3)
+          SpringKeyframe(1, duration: 0.45, spring: .bouncy)
+        }
+        KeyframeTrack(\.opacity) {
+          MoveKeyframe(1)
+          LinearKeyframe(1, duration: 0.45)
+          LinearKeyframe(0, duration: 0.26)
+        }
+      }
+      .accessibilityHidden(true)
   }
 }
 
@@ -574,8 +673,7 @@ private struct PreviewPhotoPostDetailService: PhotoPostDetailServing {
         viewCount: 24,
         coverURL: nil,
         commentCount: 3,
-        likeCount: 12,
-        isLiked: false,
+        reactions: ReactionState(counts: [.like: 12]),
         writer: PhotoPostWriter(
           id: 1,
           name: "SENSTA",
@@ -606,8 +704,7 @@ private struct PreviewPhotoFeedService: PhotoFeedServing {
           viewCount: 24,
           coverURL: nil,
           commentCount: 3,
-          likeCount: 12,
-          isLiked: false,
+          reactions: ReactionState(counts: [.like: 12]),
           writer: PhotoPostWriter(
             id: 1,
             name: "SENSTA",

@@ -18,8 +18,8 @@ echo "macOS: $(sw_vers -productVersion) ($(sw_vers -buildVersion))"
 
 # 버전 숫자만 검사하면 beta나 이전에 실패한 Xcode로 다시 제출할 수 있다.
 # 제출 도구를 바꿀 때는 Apple 릴리스 노트를 재확인하고 이 기준도 함께 갱신한다.
-if [[ "$sensta_ios_xcode_build" != "27A266a" ]]; then
-  echo "오류: 현재 검증된 제출 기준은 Xcode 27 RC (27A266a)입니다." >&2
+if [[ "$sensta_ios_xcode_build" != "27C47" ]]; then
+  echo "오류: 현재 검증된 제출 기준은 정식 Xcode 27.3 (27C47)입니다." >&2
   exit 1
 fi
 

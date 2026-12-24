@@ -91,7 +91,7 @@ private actor CommentWriteStub: AccountServing {
     let model = PhotoCommentComposerModel()
     model.text = "  Thank you for sharing  "
     model.reply = PhotoComment(
-      id: 32, replyID: 1, writer: "친구", content: "원문", submitted: .now, likeCount: 0)
+      id: 32, replyID: 1, writer: "친구", content: "원문", submitted: .now)
     let comment = try #require(await model.send(account: account, boardID: 2, postID: 10))
     #expect(comment.id == 91 && comment.replyID == 32)
     #expect(comment.content == "Thank you for sharing")

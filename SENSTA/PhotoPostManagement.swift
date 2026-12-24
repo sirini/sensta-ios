@@ -263,7 +263,7 @@ struct PhotoPostEditSheet: View {
             .accessibilityIdentifier("photo-edit-content")
           Text("기존 사진은 그대로 유지됩니다.")
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SenstaTheme.secondary)
         }
 
         Section("태그") {
@@ -289,7 +289,7 @@ struct PhotoPostEditSheet: View {
           }
 
           HStack(spacing: 8) {
-            Image(systemName: "number").foregroundStyle(.secondary)
+            Image(systemName: "number").foregroundStyle(SenstaTheme.secondary)
             TextField(
               "태그 입력",
               text: Binding(
@@ -318,7 +318,7 @@ struct PhotoPostEditSheet: View {
               HStack {
                 Text("#\(suggestion.name)")
                 Spacer()
-                Text("\(suggestion.count)회").foregroundStyle(.secondary)
+                Text("\(suggestion.count)회").foregroundStyle(SenstaTheme.secondary)
               }
             }
             .buttonStyle(.plain)
@@ -327,13 +327,13 @@ struct PhotoPostEditSheet: View {
 
           Text(model.tagFeedback ?? "콤마·스페이스·Return으로 추가하고, 태그를 누르면 삭제할 수 있어요.")
             .font(.caption)
-            .foregroundStyle(model.tagFeedback == nil ? Color.secondary : Color.red)
+            .foregroundStyle(model.tagFeedback == nil ? SenstaTheme.secondary : SenstaTheme.error)
         }
 
         if let error = model.error {
           Section {
             Label(error, systemImage: "exclamationmark.triangle")
-              .foregroundStyle(.red)
+              .foregroundStyle(SenstaTheme.error)
               .accessibilityIdentifier("photo-edit-error")
           }
         }

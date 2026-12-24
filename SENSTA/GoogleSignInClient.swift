@@ -48,8 +48,8 @@ struct GoogleSignInClient {
         withPresenting: Self.presentingViewController(from: root))
     } catch let error as NSError
       where error.domain == kGIDSignInErrorDomain
-        // Objective-C의 kGIDSignInErrorCodeCanceled는 Swift에서 타입 이름 없이 -5로 노출된다.
-        && error.code == -5
+      // Objective-C의 kGIDSignInErrorCodeCanceled는 Swift에서 타입 이름 없이 -5로 노출된다.
+      && error.code == -5
     {
       throw CancellationError()
     }
@@ -67,7 +67,9 @@ struct GoogleSignInClient {
     if let presented = root.presentedViewController {
       return presentingViewController(from: presented)
     }
-    if let navigation = root as? UINavigationController, let visible = navigation.visibleViewController {
+    if let navigation = root as? UINavigationController,
+      let visible = navigation.visibleViewController
+    {
       return presentingViewController(from: visible)
     }
     if let tabs = root as? UITabBarController, let selected = tabs.selectedViewController {

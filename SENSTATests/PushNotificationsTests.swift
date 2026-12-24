@@ -44,6 +44,14 @@ struct PushNotificationsTests {
         "type": NSNumber(value: 2), "fromUserUid": NSNumber(value: 9),
         "postUid": NSNumber(value: 101),
       ]) == .post(101))
+    #expect(
+      RemoteNotificationDestination.make(from: [
+        "type": "3", "postUid": "301", "boardId": "news",
+      ]) == .news(301))
+    #expect(
+      RemoteNotificationDestination.make(from: [
+        "type": "3", "postUid": "101", "boardId": "photo",
+      ]) == .post(101))
     #expect(RemoteNotificationDestination.make(from: ["type": "4"]) == nil)
     #expect(
       RemoteNotificationDestination.make(from: ["type": "2", "postUid": "0"]) == nil)

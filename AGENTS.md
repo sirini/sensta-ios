@@ -48,8 +48,9 @@ The iOS app should feel native to Apple platforms while preserving the product b
 
 ## Toolchain and validation
 
-- Use `/Applications/Xcode-27-RC.app` (Xcode 27 RC `27A266a`) through `scripts/xcode-env.sh` or
-  `scripts/xcode-release-env.sh` instead of changing the machine-wide developer directory implicitly.
+- Use `/Applications/Xcode-27-RC.app` (Xcode 27 RC `27A266a`) through `scripts/xcode-env.sh` for development and
+  the stable `/Applications/Xcode.app` (Xcode 27.3 `27C47`) through `scripts/xcode-release-env.sh` for submission
+  instead of changing the machine-wide developer directory implicitly.
 - Revalidate the accepted stable Xcode and SDK requirement before TestFlight or App Store submission; a beta
   toolchain is not a permanent release baseline.
 - Run `scripts/check-environment.sh` before project work. Once the Xcode project exists, run relevant unit/UI

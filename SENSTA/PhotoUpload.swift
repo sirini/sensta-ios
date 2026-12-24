@@ -631,7 +631,7 @@ struct PhotoUploadView: View {
           if let error = model.error {
             Label(error, systemImage: "exclamationmark.triangle")
               .font(.footnote)
-              .foregroundStyle(.red)
+              .foregroundStyle(SenstaTheme.error)
               .accessibilityIdentifier("photo-upload-error")
           }
           Button {
@@ -647,8 +647,7 @@ struct PhotoUploadView: View {
             .foregroundStyle(SenstaTheme.onPrimary)
             .frame(maxWidth: .infinity, minHeight: 50)
           }
-          .buttonStyle(.borderedProminent)
-          .buttonBorderShape(.capsule)
+          .buttonStyle(.senstaProminent)
           .disabled(!model.canUpload)
           .accessibilityIdentifier("photo-upload-submit")
         }
@@ -701,7 +700,7 @@ struct PhotoUploadView: View {
         Text(
           "\(model.photos.count)/\(PhotoUploadModel.maximumPhotoCount) · \(model.sizeDescription)"
         )
-        .font(.caption).foregroundStyle(.secondary)
+        .font(.caption).foregroundStyle(SenstaTheme.secondary)
       }
       if model.photos.isEmpty {
         PhotosPicker(
@@ -769,7 +768,7 @@ struct PhotoUploadView: View {
       }
       if model.isPreparing { ProgressView("사진을 안전하게 준비하는 중…") }
       Text("사진을 눌러 회전·좌우 반전·필터를 적용할 수 있어요. 촬영 좌표는 업로드 전에 제거합니다.")
-        .font(.caption).foregroundStyle(.secondary)
+        .font(.caption).foregroundStyle(SenstaTheme.secondary)
     }
   }
 
@@ -792,7 +791,7 @@ struct PhotoUploadView: View {
         }
       }
       Text("제목과 설명은 각각 2자 이상 입력해 주세요.")
-        .font(.caption).foregroundStyle(.secondary)
+        .font(.caption).foregroundStyle(SenstaTheme.secondary)
     }
   }
 
@@ -825,7 +824,7 @@ struct PhotoUploadView: View {
           }
         }
         HStack(spacing: 8) {
-          Image(systemName: "number").foregroundStyle(.secondary)
+          Image(systemName: "number").foregroundStyle(SenstaTheme.secondary)
           TextField(
             "태그 입력",
             text: Binding(
@@ -868,7 +867,7 @@ struct PhotoUploadView: View {
               HStack {
                 Text("#\(suggestion.name)").foregroundStyle(.primary)
                 Spacer()
-                Text("\(suggestion.count)회").foregroundStyle(.secondary)
+                Text("\(suggestion.count)회").foregroundStyle(SenstaTheme.secondary)
               }
               .font(.subheadline)
               .frame(maxWidth: .infinity, minHeight: 44)
@@ -889,7 +888,7 @@ struct PhotoUploadView: View {
 
       Text(model.tagFeedback ?? "콤마·스페이스·Return으로 추가하고, 태그를 누르면 삭제할 수 있어요.")
         .font(.caption)
-        .foregroundStyle(model.tagFeedback == nil ? Color.secondary : Color.red)
+        .foregroundStyle(model.tagFeedback == nil ? SenstaTheme.secondary : SenstaTheme.error)
         .accessibilityIdentifier(
           model.tagFeedback == nil ? "photo-upload-tag-help" : "photo-upload-tag-error")
     }

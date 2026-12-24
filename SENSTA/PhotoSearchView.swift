@@ -87,7 +87,7 @@ struct PhotoSearchView: View {
                   .frame(minHeight: 44)
                   .background(
                     option == choice ? SenstaTheme.primary : SenstaTheme.container,
-                    in: Capsule()
+                    in: RoundedRectangle(cornerRadius: SenstaTheme.cornerRadius)
                   )
                   .foregroundStyle(
                     option == choice ? SenstaTheme.onPrimary : SenstaTheme.foreground)
@@ -101,7 +101,7 @@ struct PhotoSearchView: View {
         }
         Text(option.hint)
           .font(.caption)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(SenstaTheme.secondary)
           .padding(.horizontal, 16)
       }
       .padding(.top, 12)
@@ -184,6 +184,8 @@ private struct PhotoSearchResults<Header: View>: View {
   let onSelectTag: (PhotoPostTag) -> Void
   let header: Header
   @State private var model: PhotoFeedViewModel
+  /// 한 번 읽은 사진의 비율을 기억해 되돌아올 때 배치가 흔들리지 않게 한다.
+  @State private var ratios: [Int: CGFloat] = [:]
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   init(
@@ -234,7 +236,7 @@ private struct PhotoSearchResults<Header: View>: View {
   private var tagsSection: some View {
     if !recentTags.tags.isEmpty {
       VStack(alignment: .leading, spacing: 8) {
-        Text("최근 태그").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16)
+        Text("최근 태그").font(.caption).foregroundStyle(SenstaTheme.secondary).padding(.horizontal, 16)
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 8) {
             ForEach(recentTags.tags) { tag in
@@ -245,7 +247,9 @@ private struct PhotoSearchResults<Header: View>: View {
                   .font(.subheadline)
                   .padding(.horizontal, 14)
                   .frame(minHeight: 44)
-                  .background(SenstaTheme.container, in: Capsule())
+                  .background(
+                    SenstaTheme.container,
+                    in: RoundedRectangle(cornerRadius: SenstaTheme.cornerRadius))
               }
               .buttonStyle(.plain)
               .accessibilityIdentifier("explore-tag-\(tag.id)")
@@ -259,7 +263,7 @@ private struct PhotoSearchResults<Header: View>: View {
     }
     if let error = recentTags.error {
       HStack {
-        Text(error).font(.caption).foregroundStyle(.secondary)
+        Text(error).font(.caption).foregroundStyle(SenstaTheme.secondary)
         Button("재시도") { Task { await recentTags.load(boardID: model.boardID, force: true) } }
           .font(.caption)
           .accessibilityIdentifier("explore-tags-retry")
@@ -288,50 +292,62 @@ private struct PhotoSearchResults<Header: View>: View {
         Button("다시 시도") { Task { await model.retry() } }
       }
     case .loaded(let posts):
-      LazyVGrid(
-        columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns),
-        alignment: .leading, spacing: 24
-      ) {
-        ForEach(posts) { post in
-          NavigationLink {
-            PhotoPostDetailView(postID: post.id, service: detailService)
-          } label: {
-            VStack(alignment: .leading, spacing: 8) {
-              CachedAsyncPhotoImage(
-                url: post.coverURL, targetSize: CGSize(width: width, height: width * 1.25)
-              ) { phase in
-                if case .success(let image) = phase {
-                  image.resizable().scaledToFill()
-                } else {
-                  Rectangle().fill(SenstaTheme.container)
-                    .overlay { Image(systemName: "photo").foregroundStyle(.tertiary) }
-                }
+      // 원래 비율을 살린 여러 열 배치. 사진마다 열을 고정해 비율을 알게 되어도 자리가 바뀌지 않는다.
+      HStack(alignment: .top, spacing: 12) {
+        ForEach(0..<columns, id: \.self) { column in
+          LazyVStack(alignment: .leading, spacing: 24) {
+            ForEach(
+              Array(posts.enumerated()).filter { $0.offset % columns == column }, id: \.element.id
+            ) { _, post in
+              NavigationLink {
+                PhotoPostDetailView(postID: post.id, service: detailService)
+              } label: {
+                gridItem(post, width: width)
               }
-              .frame(width: width, height: width * 1.25)
-              .clipped()
-              Text(post.title).font(.subheadline).lineLimit(2)
-              Text(post.writer.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+              .buttonStyle(.plain)
+              .accessibilityIdentifier("photo-search-result")
             }
-            .frame(width: width, alignment: .leading)
-            .foregroundStyle(.primary)
           }
-          .buttonStyle(.plain)
-          .accessibilityIdentifier("photo-search-result")
+          .frame(width: width)
         }
       }
       .padding(.horizontal, 16)
       if model.isLoadingMore {
         ProgressView().frame(maxWidth: .infinity)
       } else if let message = model.loadMoreError {
-        Text(message).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 16)
+        Text(message).font(.subheadline).foregroundStyle(SenstaTheme.secondary).padding(
+          .horizontal, 16)
         Button("다시 시도") { Task { await model.loadMore() } }.frame(maxWidth: .infinity)
       } else if model.hasMorePages {
         Button("사진 더 보기") { Task { await model.loadMore() } }.frame(maxWidth: .infinity).padding()
       }
       if let message = model.refreshError {
-        Text(message).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 16)
+        Text(message).font(.subheadline).foregroundStyle(SenstaTheme.secondary).padding(
+          .horizontal, 16)
         Button("새로고침 재시도") { Task { await model.refresh() } }.frame(maxWidth: .infinity)
       }
     }
+  }
+  private func gridItem(_ post: PhotoPost, width: CGFloat) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      CachedAsyncPhotoImage(
+        url: post.coverURL, targetSize: CGSize(width: width, height: 1),
+        onLoad: { ratios[post.id] = min(max($0.width / $0.height, 0.5), 2) }
+      ) { phase in
+        if case .success(let image) = phase {
+          image.resizable().scaledToFill()
+        } else {
+          Rectangle().fill(SenstaTheme.container)
+            .overlay { Image(systemName: "photo").foregroundStyle(SenstaTheme.outline) }
+        }
+      }
+      .frame(width: width, height: width / (ratios[post.id] ?? 1))
+      .clipped()
+      Text(post.title).font(.subheadline.weight(.medium)).lineLimit(2)
+        .multilineTextAlignment(.leading)
+      Text(post.writer.name).font(.caption).foregroundStyle(SenstaTheme.secondary).lineLimit(1)
+    }
+    .frame(width: width, alignment: .leading)
+    .contentShape(Rectangle())
   }
 }

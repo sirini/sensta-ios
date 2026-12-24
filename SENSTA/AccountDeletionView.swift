@@ -27,16 +27,16 @@ struct AccountDeletionView: View {
         Section {
           Label("이 작업은 되돌릴 수 없습니다", systemImage: "exclamationmark.triangle.fill")
             .font(.headline)
-            .foregroundStyle(.red)
+            .foregroundStyle(SenstaTheme.error)
           Text("작성한 사진과 게시글, 댓글, 좋아요, 1:1 대화, 알림, 프로필 및 로그인 정보가 영구 삭제됩니다.")
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SenstaTheme.secondary)
         }
 
         Section("삭제 확인") {
           Text("계속하려면 영문 대문자로 DELETE를 입력하세요.")
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SenstaTheme.secondary)
           TextField("DELETE", text: $confirmation)
             .textInputAutocapitalization(.characters)
             .autocorrectionDisabled()
@@ -50,7 +50,7 @@ struct AccountDeletionView: View {
           if session.appleLinked == true {
             Text("Apple ID가 연결된 계정은 본인 확인 후 Apple 로그인 승인도 함께 폐기합니다.")
               .font(.caption)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(SenstaTheme.secondary)
           }
         }
 
@@ -58,7 +58,7 @@ struct AccountDeletionView: View {
           Section {
             Label(error, systemImage: "exclamationmark.circle")
               .font(.footnote)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(SenstaTheme.secondary)
               .accessibilityIdentifier("account-delete-error")
           }
         }

@@ -12,6 +12,8 @@ struct PhotoPostDetailView: View {
   @State private var isDeleting = false
   @State private var deleteError: String?
   @State private var commentsScrollRequest = 0
+  @State private var showsLogin = false
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private let detailService: any PhotoPostDetailServing
   private let commentsService: any PhotoCommentsServing
@@ -39,7 +41,7 @@ struct PhotoPostDetailView: View {
           Text(message)
         } actions: {
           Button("다시 시도") { Task { await model.retry() } }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.senstaProminent)
         }
       case .loaded(let detail):
         if account?.userSafety.states[detail.post.writer.id]?.isBlocked == true {
@@ -61,6 +63,7 @@ struct PhotoPostDetailView: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
           if detail.boardID != nil {
             Button("댓글로 이동", systemImage: "bubble.right") { commentsScrollRequest += 1 }
+              .tint(SenstaTheme.foreground)
               .accessibilityIdentifier("photo-detail-comments")
           }
           if let shareURL = detail.shareURL {
@@ -121,6 +124,12 @@ struct PhotoPostDetailView: View {
           context: .photo(postID: detail.post.id), account: account)
       }
     }
+    .sheet(isPresented: $showsLogin) {
+      if let account {
+        AccountView(session: account, detailService: detailService)
+          .environment(\.dynamicTypeSize, dynamicTypeSize).presentationDragIndicator(.visible)
+      }
+    }
     .sheet(isPresented: $showsEdit) {
       if let account, let detail = loadedDetail {
         PhotoPostEditSheet(detail: detail, account: account) {
@@ -154,6 +163,10 @@ struct PhotoPostDetailView: View {
       Text(deleteError ?? "잠시 뒤 다시 시도해 주세요.")
     }
     .task { await model.loadIfNeeded() }
+    .task(id: reactionLoadID) {
+      guard let account, let detail = loadedDetail else { return }
+      await account.postReactions.load(postID: detail.post.id, account: account)
+    }
     .task(id: safetyLoadID) {
       guard let account, let detail = loadedDetail, canReport(detail.post) else { return }
       await account.userSafety.load(targetUserID: detail.post.writer.id, using: account)
@@ -164,6 +177,10 @@ struct PhotoPostDetailView: View {
   private var loadedDetail: PhotoPostDetail? {
     guard case .loaded(let detail) = model.state else { return nil }
     return detail
+  }
+
+  private var reactionLoadID: String {
+    "\(account?.user?.uid ?? 0):\(loadedDetail?.post.id ?? 0)"
   }
 
   private var safetyLoadID: String {
@@ -231,12 +248,7 @@ struct PhotoPostDetailView: View {
             ScrollView(.horizontal, showsIndicators: false) {
               HStack(spacing: 8) {
                 ForEach(detail.tags) { tag in
-                  Text("#\(tag.name)")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.tint)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(.tint.opacity(0.1), in: Capsule())
+                  TagLabel(name: tag.name)
                 }
               }
             }
@@ -271,7 +283,7 @@ struct PhotoPostDetailView: View {
   private func titleSection(_ post: PhotoPost) -> some View {
     VStack(alignment: .leading, spacing: 14) {
       Text(post.title)
-        .font(.title2.bold())
+        .font(SenstaTheme.display(26, relativeTo: .title))
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("photo-detail-title")
 
@@ -288,10 +300,10 @@ struct PhotoPostDetailView: View {
               .truncationMode(.tail)
             Text(post.submitted, format: .dateTime.year().month().day())
               .font(.caption)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(SenstaTheme.secondary)
           }
           .frame(maxWidth: .infinity, alignment: .leading)
-          Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+          Image(systemName: "chevron.right").font(.caption).foregroundStyle(SenstaTheme.outline)
         }
         .contentShape(Rectangle())
       }.buttonStyle(.plain).accessibilityIdentifier("photo-detail-photographer")
@@ -308,7 +320,7 @@ struct PhotoPostDetailView: View {
         } else {
           Image(systemName: "person.crop.circle.fill")
             .resizable()
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(SenstaTheme.secondary)
         }
       }
       .frame(width: 42, height: 42)
@@ -317,7 +329,7 @@ struct PhotoPostDetailView: View {
     } else {
       Image(systemName: "person.crop.circle.fill")
         .resizable()
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(SenstaTheme.secondary)
         .frame(width: 42, height: 42)
         .accessibilityHidden(true)
     }
@@ -325,13 +337,11 @@ struct PhotoPostDetailView: View {
 
   private func footer(_ detail: PhotoPostDetail) -> some View {
     VStack(alignment: .leading, spacing: 12) {
+      PostReactionBar(
+        post: detail.post, boardID: detail.boardID, account: account,
+        identifier: { "photo-detail-\($0)" }
+      ) { showsLogin = true }
       HStack(spacing: 18) {
-        if let account, let boardID = detail.boardID {
-          PhotoLikeButton(
-            post: detail.post, boardID: boardID, account: account, detailService: detailService)
-        } else {
-          metric("heart", value: detail.post.likeCount, name: "좋아요")
-        }
         metric(
           "bubble.right", value: account?.commentCounts[detail.post.id] ?? detail.post.commentCount,
           name: "댓글")
@@ -347,7 +357,7 @@ struct PhotoPostDetailView: View {
           Image(systemName: "paperclip")
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(SenstaTheme.secondary)
       }
     }
     .padding(.top, 4)
@@ -356,7 +366,7 @@ struct PhotoPostDetailView: View {
   private func metric(_ systemImage: String, value: Int, name: String) -> some View {
     Label(value.formatted(.number.notation(.compactName)), systemImage: systemImage)
       .font(.caption)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(SenstaTheme.secondary)
       .accessibilityLabel("\(name) \(value)개")
   }
 
@@ -372,6 +382,8 @@ private struct PhotoDetailImagePager: View {
   let fallbackTitle: String
   let onOpen: (Int) -> Void
   @Environment(\.displayScale) private var displayScale
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var ratios: [Int: CGFloat] = [:]
 
   var body: some View {
     GeometryReader { geometry in
@@ -421,7 +433,7 @@ private struct PhotoDetailImagePager: View {
         }
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
-      .background(Color.secondary.opacity(0.12))
+      .background(SenstaTheme.container)
       .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
       .task(id: selectedImageID ?? images.first?.id, priority: .utility) {
         if selectedImageID == nil {
@@ -430,7 +442,9 @@ private struct PhotoDetailImagePager: View {
         await prefetchAdjacentImages(size: geometry.size)
       }
     }
-    .aspectRatio(4 / 5, contentMode: .fit)
+    // 사진을 자르지 않고, 보고 있는 사진의 비율에 맞춰 액자 높이를 바꾼다.
+    .aspectRatio(frameRatio, contentMode: .fit)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: frameRatio)
     .frame(maxWidth: .infinity)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("photo-detail-image-pager")
@@ -439,7 +453,10 @@ private struct PhotoDetailImagePager: View {
   @ViewBuilder
   private func detailImage(_ image: PhotoPostImage, index: Int, size: CGSize) -> some View {
     if let url = image.largeURL ?? image.smallURL {
-      CachedAsyncPhotoImage(url: url, targetSize: size) { phase in
+      CachedAsyncPhotoImage(
+        url: url, targetSize: loadSize(for: size),
+        onLoad: { ratios[image.id] = min(max($0.width / $0.height, 0.6), 2.2) }
+      ) { phase in
         switch phase {
         case .empty:
           missingPhoto.opacity(0.35)
@@ -459,6 +476,13 @@ private struct PhotoDetailImagePager: View {
       missingPhoto
     }
   }
+
+  private var frameRatio: CGFloat {
+    (selectedImageID ?? images.first?.id).flatMap { ratios[$0] } ?? 1.5
+  }
+
+  /// 액자 높이가 바뀔 때마다 사진을 다시 읽지 않도록 폭만 기준으로 불러온다.
+  private func loadSize(for size: CGSize) -> CGSize { CGSize(width: size.width, height: 1) }
 
   private var selectedIndex: Int {
     guard let selectedImageID,
@@ -485,7 +509,7 @@ private struct PhotoDetailImagePager: View {
         group.addTask {
           await PhotoImagePipeline.shared.prefetch(
             url,
-            targetSize: size,
+            targetSize: loadSize(for: size),
             displayScale: displayScale
           )
         }
@@ -496,7 +520,7 @@ private struct PhotoDetailImagePager: View {
   private var missingPhoto: some View {
     Image(systemName: "photo")
       .font(.largeTitle)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(SenstaTheme.secondary)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .accessibilityLabel("사진을 표시할 수 없음")
   }
@@ -511,7 +535,7 @@ private struct PhotoMetadataSection: View {
         if !facts.isEmpty {
           Text(facts.map(\.value).joined(separator: " · "))
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SenstaTheme.secondary)
             .lineSpacing(3)
             .fixedSize(horizontal: false, vertical: true)
             .padding(14)
@@ -533,7 +557,7 @@ private struct PhotoMetadataSection: View {
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(SenstaTheme.container, in: RoundedRectangle(cornerRadius: 10))
+      .background(SenstaTheme.surface, in: RoundedRectangle(cornerRadius: SenstaTheme.cornerRadius))
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("photo-metadata-panel")
     }
@@ -585,12 +609,7 @@ extension String {
     replacingOccurrences(of: #"(?i)<br\s*/?>"#, with: "\n", options: .regularExpression)
       .replacingOccurrences(of: #"(?i)</(?:p|div)>"#, with: "\n", options: .regularExpression)
       .replacingOccurrences(of: #"<[^>]+>"#, with: "", options: .regularExpression)
-      .replacingOccurrences(of: "&nbsp;", with: " ")
-      .replacingOccurrences(of: "&amp;", with: "&")
-      .replacingOccurrences(of: "&lt;", with: "<")
-      .replacingOccurrences(of: "&gt;", with: ">")
-      .replacingOccurrences(of: "&quot;", with: "\"")
-      .replacingOccurrences(of: "&#39;", with: "'")
+      .decodedHTMLEntities
       .trimmingCharacters(in: .whitespacesAndNewlines)
   }
 }

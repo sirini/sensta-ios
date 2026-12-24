@@ -41,7 +41,8 @@ enum NuboAPIError: Error, Equatable, LocalizedError, Sendable {
 
 enum PhotoFeedEndpoint {
   static func makeRequest(
-    apiBaseURL: URL, page: Int, keyword: String = "", option: PhotoSearchOption = .title
+    apiBaseURL: URL, page: Int, keyword: String = "", option: PhotoSearchOption = .title,
+    board: NuboBoard = .photo
   ) throws -> URLRequest {
     guard page > 0 else {
       throw NuboAPIError.invalidRequest
@@ -52,7 +53,7 @@ enum PhotoFeedEndpoint {
       throw NuboAPIError.invalidRequest
     }
     components.queryItems = [
-      URLQueryItem(name: "id", value: "photo"),
+      URLQueryItem(name: "id", value: board.rawValue),
       URLQueryItem(name: "page", value: String(page)),
       URLQueryItem(name: "option", value: String(option.rawValue)),
       // GOAPI는 Query 값에 QueryUnescape를 한 번 더 적용하므로 검색어를 한 번 더 인코딩한다.
@@ -148,8 +149,10 @@ struct NuboAPIClient: Sendable {
 
 struct PhotoFeedService: PhotoFeedServing {
   private let client: NuboAPIClient
+  private let board: NuboBoard
 
-  init(apiBaseURL: URL, session: URLSession = .shared) {
+  init(apiBaseURL: URL, session: URLSession = .shared, board: NuboBoard = .photo) {
+    self.board = board
     client = NuboAPIClient(apiBaseURL: apiBaseURL, session: session)
   }
 
@@ -171,7 +174,7 @@ struct PhotoFeedService: PhotoFeedServing {
   func search(_ keyword: String, page: Int, option: PhotoSearchOption) async throws -> PhotoFeedPage
   {
     let request = try PhotoFeedEndpoint.makeRequest(
-      apiBaseURL: client.apiBaseURL, page: page, keyword: keyword, option: option)
+      apiBaseURL: client.apiBaseURL, page: page, keyword: keyword, option: option, board: board)
     let data = try await client.data(for: request)
 
     let envelope: BoardListResponseDTO
@@ -187,6 +190,7 @@ struct PhotoFeedService: PhotoFeedServing {
 struct AccountPhotoFeedService: PhotoFeedServing {
   let fallback: any PhotoFeedServing
   let account: AccountSession
+  var board: NuboBoard = .photo
 
   func recentTags(boardID: Int) async throws -> [PhotoPostTag] {
     try await fallback.recentTags(boardID: boardID)
@@ -203,7 +207,8 @@ struct AccountPhotoFeedService: PhotoFeedServing {
       return try await fallback.search(keyword, page: page, option: option)
     }
     let request = try PhotoFeedEndpoint.makeRequest(
-      apiBaseURL: baseURL, page: page, keyword: keyword, option: option)
+      apiBaseURL: baseURL, page: page, keyword: keyword, option: option, board: board)
+    let requestRevision = await account.postReactions.revision
     let data = try await account.sendAuthenticated(request)
     let envelope: BoardListResponseDTO
     do {
@@ -211,7 +216,9 @@ struct AccountPhotoFeedService: PhotoFeedServing {
     } catch {
       throw NuboAPIError.malformedResponse
     }
-    return try envelope.makeFeedPage(apiBaseURL: baseURL, requestedPage: page)
+    let result = try envelope.makeFeedPage(apiBaseURL: baseURL, requestedPage: page)
+    await account.postReactions.adopt(result.posts, requestedAt: requestRevision)
+    return result
   }
 }
 

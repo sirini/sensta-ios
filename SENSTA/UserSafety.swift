@@ -14,6 +14,23 @@ struct UserSafetyState: Equatable {
 enum UserReportContext: Equatable {
   case user
   case photo(postID: Int)
+  case news(postID: Int)
+
+  var guidance: String {
+    switch self {
+    case .user: "운영진이 확인할 수 있도록 문제가 된 행동을 구체적으로 적어주세요."
+    case .photo: "운영진이 확인할 수 있도록 이 사진의 문제를 구체적으로 적어주세요."
+    case .news: "운영진이 확인할 수 있도록 이 소식의 문제를 구체적으로 적어주세요."
+    }
+  }
+
+  func title(targetName: String) -> String {
+    switch self {
+    case .user: "\(targetName)님 신고"
+    case .photo: "사진 신고"
+    case .news: "소식 신고"
+    }
+  }
 
   func content(reason: String) throws -> String {
     let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -26,6 +43,9 @@ enum UserReportContext: Equatable {
     case .photo(let postID):
       guard postID > 0 else { throw NuboAPIError.invalidRequest }
       return "사진 #\(postID) 신고: \(reason)"
+    case .news(let postID):
+      guard postID > 0 else { throw NuboAPIError.invalidRequest }
+      return "소식 #\(postID) 신고: \(reason)"
     }
   }
 }
@@ -263,12 +283,10 @@ struct UserReportSheet: View {
       Form {
         Section {
           Text(
-            context == .user
-              ? "운영진이 확인할 수 있도록 문제가 된 행동을 구체적으로 적어주세요."
-              : "운영진이 확인할 수 있도록 이 사진의 문제를 구체적으로 적어주세요."
+            context.guidance
           )
           .font(.subheadline)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(SenstaTheme.secondary)
 
           TextEditor(text: $reason)
             .frame(minHeight: 150)
@@ -282,18 +300,19 @@ struct UserReportSheet: View {
               .monospacedDigit()
           }
           .font(.caption)
-          .foregroundStyle(trimmedReason.utf16.count > 500 ? Color.red : Color.secondary)
+          .foregroundStyle(
+            trimmedReason.utf16.count > 500 ? SenstaTheme.error : SenstaTheme.secondary)
         }
 
         if let error = state?.error {
           Section {
             Label(error, systemImage: "exclamationmark.circle")
               .font(.subheadline)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(SenstaTheme.secondary)
           }
         }
       }
-      .navigationTitle(context == .user ? "\(targetName)님 신고" : "사진 신고")
+      .navigationTitle(context.title(targetName: targetName))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {

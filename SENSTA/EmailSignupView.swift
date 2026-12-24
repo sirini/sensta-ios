@@ -92,7 +92,7 @@ struct EmailSignupView: View {
         Section {
           Label(error, systemImage: "exclamationmark.circle")
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SenstaTheme.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(error)
@@ -145,7 +145,7 @@ struct EmailSignupView: View {
         .accessibilityIdentifier("signup-password-confirmation")
       Text("8자 이상, 문자·숫자·특수문자를 포함하고 공백 없이 입력해 주세요.")
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(SenstaTheme.secondary)
     }
 
     if status?.mode == "invite_only" {
@@ -190,7 +190,7 @@ struct EmailSignupView: View {
     Section("이메일 인증") {
       Text("\(email.trimmingCharacters(in: .whitespacesAndNewlines))로 보낸 6자리 코드를 입력해 주세요.")
         .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(SenstaTheme.secondary)
       TextField("인증 코드", text: verificationCodeBinding)
         .textContentType(.oneTimeCode)
         .keyboardType(.numberPad)

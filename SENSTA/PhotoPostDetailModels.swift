@@ -68,7 +68,7 @@ struct BoardViewResponseDTO: Decodable, Sendable {
       previousPostID: result.prevPostUid > 0 ? result.prevPostUid : nil,
       nextPostID: result.nextPostUid > 0 ? result.nextPostUid : nil,
       shareURL: MediaURLResolver.url(
-        for: "/board/photo/\(result.post.uid)",
+        for: "/board/\(result.config.id)/\(result.post.uid)",
         apiBaseURL: apiBaseURL
       ),
       boardID: result.config.uid,

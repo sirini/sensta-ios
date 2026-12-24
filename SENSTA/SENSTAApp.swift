@@ -8,6 +8,7 @@ struct SENSTAApp: App {
   @State private var pushNotifications = PushNotificationManager.shared
   private let photoFeedService: any PhotoFeedServing
   private let photoPostDetailService: any PhotoPostDetailServing
+  private let newsService: any PhotoFeedServing
 
   init() {
     let baseURL =
@@ -28,11 +29,13 @@ struct SENSTAApp: App {
       }
       if ProcessInfo.processInfo.arguments.contains("--ui-test-viewer") {
         photoFeedService = PaginationUITestService()
+        newsService = NewsUITestService()
         photoPostDetailService = PhotoViewerUITestService()
         return
       }
       if ProcessInfo.processInfo.arguments.contains("--ui-test-pagination") {
         photoFeedService = PaginationUITestService()
+        newsService = NewsUITestService()
         photoPostDetailService = UnavailablePhotoPostDetailService()
         return
       }
@@ -42,9 +45,11 @@ struct SENSTAApp: App {
     ) {
       photoFeedService = PhotoFeedService(apiBaseURL: configuration.apiBaseURL)
       photoPostDetailService = PhotoPostDetailService(apiBaseURL: configuration.apiBaseURL)
+      newsService = PhotoFeedService(apiBaseURL: configuration.apiBaseURL, board: .news)
     } else {
       photoFeedService = UnavailablePhotoFeedService()
       photoPostDetailService = UnavailablePhotoPostDetailService()
+      newsService = UnavailablePhotoFeedService()
     }
   }
 
@@ -56,6 +61,7 @@ struct SENSTAApp: App {
       )
       .accountSession(account)
       .environment(\.accountSession, account)
+      .environment(\.newsService, newsService)
       .tint(SenstaTheme.primary)
       .background(SenstaTheme.background.ignoresSafeArea())
       .task { await account.restore() }
@@ -106,7 +112,7 @@ struct SENSTAApp: App {
         posts: ids.map { id in
           PhotoPost(
             id: id, title: "테스트 사진 \(id)", content: "", submitted: .now,
-            viewCount: 0, coverURL: nil, commentCount: 0, likeCount: 0, isLiked: false,
+            viewCount: 0, coverURL: nil, commentCount: 0,
             writer: PhotoPostWriter(id: 1, name: "테스트 사진가", profileURL: nil, badgeKeys: [])
           )
         },
@@ -117,7 +123,39 @@ struct SENSTAApp: App {
 #endif
 
 #if DEBUG
+  /// 소식 목록·기사 화면을 운영 데이터 없이 확인하는 고정 기사.
+  private struct NewsUITestService: PhotoFeedServing {
+    static let article = PhotoPost(
+      id: 301, title: "새 카메라 발표",
+      content: """
+        <p><strong>핵심 요약 &amp; 안내</strong></p><p><br></p><h2>핵심 내용</h2>\
+        <ul><li>첫째 특징</li><li>둘째 특징</li></ul><hr>\
+        <p>자세한 내용은 <a href="https://example.com/news">원문 보기</a></p>
+        """, submitted: .now.addingTimeInterval(-7_200), viewCount: 5, coverURL: nil,
+      commentCount: 1, reactions: ReactionState(counts: [.like: 1, .fire: 2]),
+      writer: PhotoPostWriter(id: 9, name: "Newsta", profileURL: nil, badgeKeys: []))
+
+    func search(_ keyword: String, page: Int, option: PhotoSearchOption) async throws
+      -> PhotoFeedPage
+    { try await fetchPage(page) }
+
+    func fetchPage(_ page: Int) async throws -> PhotoFeedPage {
+      let second = PhotoPost(
+        id: 302, title: "렌즈 소식", content: "<p>짧은 소식</p>",
+        submitted: .now.addingTimeInterval(-90_000), viewCount: 2, coverURL: nil,
+        commentCount: 0, writer: Self.article.writer)
+      return PhotoFeedPage(totalPostCount: 2, posts: [Self.article, second], boardID: 3)
+    }
+  }
+
   private actor PhotoViewerUITestService: PhotoPostDetailServing {
+    func fetchNewsArticle(id: Int, countsView: Bool) async throws -> PhotoPostDetail {
+      PhotoPostDetail(
+        post: NewsUITestService.article, images: [], tags: [PhotoPostTag(id: 40, name: "카메라")],
+        attachments: [], previousPostID: nil, nextPostID: nil,
+        shareURL: URL(string: "https://example.com/board/news/301"), boardID: 3)
+    }
+
     private var commentAttempts = 0
 
     private var photographerAttempts = 0
@@ -150,7 +188,7 @@ struct SENSTAApp: App {
         comments: [
           PhotoComment(
             id: page, replyID: 1, writer: "사진가", content: "여백이 아름다운 사진입니다. \(page)",
-            submitted: .now, likeCount: 2)
+            submitted: .now, reactions: ReactionState(counts: [.like: 2]))
         ], hasMore: page == 1)
     }
     func fetchPost(id: Int) async throws -> PhotoPostDetail {
@@ -159,8 +197,8 @@ struct SENSTAApp: App {
         || ProcessInfo.processInfo.arguments.contains("--ui-test-safety")
       let post = PhotoPost(
         id: id, title: "빛과 여백", content: "사진의 전체 구도를 감상하세요.",
-        submitted: .now, viewCount: 3, coverURL: nil, commentCount: 0, likeCount: 1,
-        isLiked: false,
+        submitted: .now, viewCount: 3, coverURL: nil, commentCount: 0,
+        reactions: ReactionState(counts: [.like: 1]),
         writer: PhotoPostWriter(
           id: otherUserTest ? 2 : 1, name: otherUserTest ? "알림 사진가" : "사진가",
           profileURL: nil, badgeKeys: []))
@@ -189,8 +227,8 @@ extension ContentView {
 
 #if DEBUG
   private actor AccountUITestService: AccountServing {
-    private var liked = false
-    private var commentLiked = false
+    private var postReaction: PhotoReaction?
+    private var commentReaction: PhotoReaction?
     private var commentID = 100
     private var appleLinked = false
     private var notificationRead = false
@@ -208,6 +246,17 @@ extension ContentView {
         else { throw NuboAPIError.httpStatus(401) }
         let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems
         let page = Int(query?.first(where: { $0.name == "page" })?.value ?? "1") ?? 1
+        if query?.first(where: { $0.name == "id" })?.value == NuboBoard.news.rawValue {
+          return try JSONSerialization.data(withJSONObject: [
+            "success": true, "code": 0, "error": "",
+            "result": [
+              "totalPostCount": 1,
+              "config": ["uid": 3, "id": "news", "name": "소식", "rowCount": 4],
+              "notices": [], "posts": page == 1 ? [newsItem()] : [],
+              "blackList": [], "isAdmin": false,
+            ],
+          ])
+        }
         let ids = page == 1 ? Array(1...4) : page == 2 ? Array(5...6) : []
         let otherUser = ProcessInfo.processInfo.arguments.contains("--ui-test-safety")
         return try JSONSerialization.data(withJSONObject: [
@@ -465,14 +514,19 @@ extension ContentView {
       }
       if request.httpMethod == "PATCH" {
         let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
-        if request.url?.path.hasSuffix("/comment/like") == true {
-          commentLiked = body["liked"] as! Bool
-        } else if request.url?.path.hasSuffix("/comment/modify") == true {
+        if request.url?.path.hasSuffix("/reaction") == true {
+          let reaction = (body["reaction"] as? String).flatMap(PhotoReaction.init(rawValue:))
+          let isComment = body["commentUid"] != nil
+          if isComment { commentReaction = reaction } else { postReaction = reaction }
+          return try JSONSerialization.data(withJSONObject: [
+            "success": true, "code": 0, "error": "",
+            "result": reactionFields(reaction, others: isComment ? 2 : 1),
+          ])
+        }
+        if request.url?.path.hasSuffix("/comment/modify") == true {
           if (body["content"] as? String)?.contains("reject") == true {
             return Data(#"{"success":false,"code":3,"result":null}"#.utf8)
           }
-        } else {
-          liked = body["liked"] as! Bool
         }
         return Data(#"{"success":true,"code":0,"result":null}"#.utf8)
       }
@@ -485,17 +539,31 @@ extension ContentView {
         let comment: [String: Any] = [
           "uid": 1, "replyUid": 1, "postUid": postID,
           "writer": ["uid": 2, "name": "사진가", "profile": "", "signature": ""],
-          "like": commentLiked ? 3 : 2, "liked": commentLiked,
+          "like": 2, "liked": false,
           "submitted": 1_788_600_000_000 as Int64, "modified": 0, "status": 0,
           "content": "여백이 아름다운 사진입니다.",
-        ]
+        ].merging(reactionFields(commentReaction, others: 2)) { _, new in new }
         return try JSONSerialization.data(withJSONObject: [
           "success": true, "code": 0, "error": "",
-          "result": ["boardUid": 2, "totalCommentCount": 1, "comments": [comment]],
+          "result": [
+            "boardUid": postID == NewsUITestService.article.id ? 3 : 2,
+            "totalCommentCount": 1, "comments": [comment],
+          ],
         ])
       }
       let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems
       let postID = Int(query?.first(where: { $0.name == "postUid" })?.value ?? "1") ?? 1
+      if query?.first(where: { $0.name == "id" })?.value == NuboBoard.news.rawValue {
+        return try JSONSerialization.data(withJSONObject: [
+          "success": true, "code": 0, "error": "",
+          "result": [
+            "config": ["uid": 3, "id": "news", "name": "소식", "rowCount": 4],
+            "post": newsItem(), "images": [], "files": [],
+            "tags": [["uid": 40, "name": "카메라"]], "prevPostUid": 0, "nextPostUid": 0,
+            "writerPosts": [], "writerComments": [],
+          ],
+        ])
+      }
       let studioTitle =
         postID == 201 ? editedStudioTitle ?? "가장 많이 본 비공개 사진" : "빛과 여백"
       let result: [String: Any] = [
@@ -506,9 +574,9 @@ extension ContentView {
           "submitted": 1_788_600_000_000 as Int64, "modified": 0,
           "hit": 3, "status": postID == 201 ? 2 : 0,
           "category": ["uid": 1, "name": "사진"], "cover": "", "comment": 0,
-          "like": liked ? 2 : 1, "liked": liked,
+          "like": 1, "liked": false,
           "writer": ["uid": 1, "name": "사진가", "profile": "", "signature": ""],
-        ],
+        ].merging(reactionFields(postReaction, others: 1)) { _, new in new },
         "images": [], "files": [],
         "tags": editedStudioTags.enumerated().map { ["uid": $0.offset + 1, "name": $0.element] },
         "prevPostUid": 0, "nextPostUid": 0,
@@ -594,17 +662,34 @@ extension ContentView {
       return String(body[start..<end])
     }
 
+    private func reactionFields(_ mine: PhotoReaction?, others: Int) -> [String: Any] {
+      let state = ReactionState(counts: [.like: others]).changed(to: mine)
+      return [
+        "reactions": Dictionary(
+          uniqueKeysWithValues: state.counts.map { ($0.key.rawValue, $0.value) }),
+        "myReaction": mine?.rawValue ?? NSNull() as Any,
+      ]
+    }
+
+    private func newsItem() -> [String: Any] {
+      let article = NewsUITestService.article
+      var item = boardListItem(uid: article.id, writerID: 9)
+      item["title"] = article.title
+      item["content"] = article.content
+      return item
+    }
+
     private func boardListItem(uid: Int, writerID: Int) -> [String: Any] {
       [
         "uid": uid, "title": "테스트 사진 \(uid)", "content": "",
         "submitted": 1_788_600_000_000 as Int64, "modified": 0, "hit": 0, "status": 0,
-        "category": ["uid": 1, "name": "사진"], "cover": "", "comment": 0, "like": 0,
+        "category": ["uid": 1, "name": "사진"], "cover": "", "comment": 0, "like": 1,
         "liked": false,
         "writer": [
           "uid": writerID, "name": writerID == 2 ? "알림 사진가" : "테스트 사진가",
           "profile": "", "signature": "", "badges": [],
         ],
-      ]
+      ].merging(reactionFields(uid == 1 ? postReaction : nil, others: 1)) { _, new in new }
     }
   }
 

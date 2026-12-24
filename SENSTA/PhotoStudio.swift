@@ -448,7 +448,7 @@ struct PhotoStudioView: View {
             Text(error)
           } actions: {
             Button("다시 시도") { Task { await model.loadIfNeeded() } }
-              .buttonStyle(.borderedProminent)
+              .buttonStyle(.senstaProminent)
               .accessibilityIdentifier("photo-studio-retry")
           }
         }
@@ -460,7 +460,7 @@ struct PhotoStudioView: View {
             Text("첫 사진을 올리고 나만의 스튜디오를 시작해 보세요.")
           } actions: {
             Button("첫 사진 업로드") { showUpload = true }
-              .buttonStyle(.borderedProminent)
+              .buttonStyle(.senstaProminent)
               .accessibilityIdentifier("photo-studio-empty-upload")
           }
         }
@@ -492,7 +492,7 @@ struct PhotoStudioView: View {
             ProgressView("다음 작품을 불러오는 중…").frame(maxWidth: .infinity)
           } else if let error = model.loadMoreError {
             VStack(spacing: 8) {
-              Text(error).font(.footnote).foregroundStyle(.secondary)
+              Text(error).font(.footnote).foregroundStyle(SenstaTheme.secondary)
               Button("다음 작품 다시 불러오기") { Task { await model.loadMore() } }
                 .accessibilityIdentifier("photo-studio-load-more-retry")
             }
@@ -505,7 +505,7 @@ struct PhotoStudioView: View {
         Section {
           HStack {
             Text("새로고침하지 못했어요. 기존 작품을 유지했어요.")
-              .font(.footnote).foregroundStyle(.secondary)
+              .font(.footnote).foregroundStyle(SenstaTheme.secondary)
             Spacer()
             Button("재시도") { Task { await model.refresh() } }
           }
@@ -565,7 +565,7 @@ struct PhotoStudioView: View {
       Text(value?.formatted() ?? "—")
         .font(.title2.weight(.semibold))
         .monospacedDigit()
-      Text(label).font(.caption).foregroundStyle(.secondary)
+      Text(label).font(.caption).foregroundStyle(SenstaTheme.secondary)
     }
     .frame(maxWidth: .infinity)
     .accessibilityElement(children: .ignore)
@@ -638,7 +638,7 @@ private struct PhotoStudioPostRow: View {
         image.resizable().scaledToFill()
       } else {
         Rectangle().fill(SenstaTheme.container).overlay {
-          Image(systemName: "photo").font(.title2).foregroundStyle(.tertiary)
+          Image(systemName: "photo").font(.title2).foregroundStyle(SenstaTheme.outline)
         }
       }
     }
@@ -680,7 +680,7 @@ private struct PhotoStudioPostRow: View {
       }
       Text("\(post.submitted.formatted(.dateTime.year().month().day())) 업로드")
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(SenstaTheme.secondary)
       HStack(spacing: 12) {
         metric("eye", value: post.viewCount, label: "조회")
         metric("heart", value: post.likeCount, label: "좋아요")
@@ -693,7 +693,7 @@ private struct PhotoStudioPostRow: View {
   private func metric(_ symbol: String, value: Int, label: String) -> some View {
     Label(value.formatted(.number.notation(.compactName)), systemImage: symbol)
       .font(.caption2)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(SenstaTheme.secondary)
       .accessibilityLabel("\(label) \(value)개")
   }
 

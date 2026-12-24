@@ -129,9 +129,10 @@ struct DirectMessagesTests {
 
     let requests = await service.requests
     #expect(requests.count == 3)
-    #expect(requests.map { $0.url?.path } == [
-      "/goapi/chat/list", "/goapi/chat/history", "/goapi/chat/read",
-    ])
+    #expect(
+      requests.map { $0.url?.path } == [
+        "/goapi/chat/list", "/goapi/chat/history", "/goapi/chat/read",
+      ])
     #expect(
       requests.allSatisfy {
         $0.value(forHTTPHeaderField: "Authorization") == "Bearer chat-access"

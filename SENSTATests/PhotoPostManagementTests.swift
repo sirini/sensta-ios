@@ -129,7 +129,7 @@ struct PhotoPostManagementTests {
     PhotoPostDetail(
       post: PhotoPost(
         id: 101, title: "원래 제목", content: "<p>원래 설명</p>", submitted: .now,
-        viewCount: 4, coverURL: nil, commentCount: 2, likeCount: 3, isLiked: false,
+        viewCount: 4, coverURL: nil, commentCount: 2,
         writer: PhotoPostWriter(id: 7, name: "나", profileURL: nil, badgeKeys: [])),
       images: [], tags: [PhotoPostTag(id: 1, name: "기존태그")], attachments: [],
       previousPostID: nil, nextPostID: nil, shareURL: nil, boardID: 2, categoryID: 5,

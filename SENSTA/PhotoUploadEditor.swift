@@ -341,7 +341,7 @@ struct PhotoUploadEditorView: View {
 
   private var editActions: some View {
     VStack(spacing: 10) {
-      Text("\(position) / \(totalCount)").font(.caption).foregroundStyle(.secondary)
+      Text("\(position) / \(totalCount)").font(.caption).foregroundStyle(SenstaTheme.secondary)
       HStack(spacing: 8) {
         editorButton("자르기", systemImage: "crop", identifier: "photo-editor-crop") {
           isCropping = true
@@ -404,7 +404,7 @@ struct PhotoUploadEditorView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(
                   RoundedRectangle(cornerRadius: 10)
-                    .stroke(edits.filter == filter ? Color.accentColor : .clear, lineWidth: 3))
+                    .stroke(edits.filter == filter ? SenstaTheme.primary : .clear, lineWidth: 3))
                 Text(filter.label)
                   .font(.caption)
                   .fontWeight(edits.filter == filter ? .semibold : .regular)

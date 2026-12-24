@@ -47,8 +47,6 @@ struct PhotoPostDetailViewModelTests {
         viewCount: 3,
         coverURL: nil,
         commentCount: 1,
-        likeCount: 2,
-        isLiked: false,
         writer: PhotoPostWriter(id: 42, name: "사진가", profileURL: nil, badgeKeys: [])
       ),
       images: [],

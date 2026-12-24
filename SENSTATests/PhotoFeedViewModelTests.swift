@@ -180,8 +180,6 @@ struct PhotoFeedViewModelTests {
       viewCount: 3,
       coverURL: URL(string: "https://sensta.me/image.webp"),
       commentCount: 1,
-      likeCount: 2,
-      isLiked: false,
       writer: PhotoPostWriter(id: 42, name: "사진가", profileURL: nil, badgeKeys: [])
     )
   }

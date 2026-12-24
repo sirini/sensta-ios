@@ -495,7 +495,7 @@ final class AccountSession {
   private let service: any AccountServing
   private let store: any AccountTokenStoring
   let apiBaseURL: URL?
-  let postLikes = PhotoPostLikes()
+  let postReactions = PostReactions()
   let userSafety = UserSafetyCenter()
   let achievements = AchievementInbox()
   @ObservationIgnored weak var logoutCoordinator: (any AccountLogoutCoordinating)?
@@ -762,7 +762,7 @@ final class AccountSession {
       appleLinked = nil
       commentCounts = [:]
       writtenCommentIDs = []
-      postLikes.reset()
+      postReactions.reset()
       userSafety.reset()
       achievements.reset()
       needsRestoration = localClearFailed
@@ -783,7 +783,7 @@ final class AccountSession {
     try Task.checkCancellation()
     try store.save(response.1)
     identity = UUID()
-    postLikes.reset()
+    postReactions.reset()
     userSafety.reset()
     achievements.reset()
     tokens = response.1
@@ -820,7 +820,7 @@ final class AccountSession {
       }
       try Task.checkCancellation()
       identity = UUID()
-      postLikes.reset()
+      postReactions.reset()
       userSafety.reset()
       achievements.reset()
       tokens = saved
@@ -926,7 +926,7 @@ final class AccountSession {
     tokens = nil
     user = nil
     appleLinked = nil
-    postLikes.reset()
+    postReactions.reset()
     userSafety.reset()
     achievements.reset()
     do {
@@ -951,7 +951,7 @@ final class AccountSession {
       identity = UUID()
       refreshTask?.cancel()
       refreshTask = nil
-      postLikes.reset()
+      postReactions.reset()
       userSafety.reset()
       achievements.reset()
       let oldToken = tokens?.token

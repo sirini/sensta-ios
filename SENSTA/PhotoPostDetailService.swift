@@ -3,9 +3,13 @@ import Foundation
 protocol PhotoPostDetailServing: PhotoCommentsServing {
   func fetchPhotographer(id: Int) async throws -> PhotographerProfile
   func fetchPost(id: Int) async throws -> PhotoPostDetail
+  func fetchNewsArticle(id: Int, countsView: Bool) async throws -> PhotoPostDetail
 }
 
 extension PhotoPostDetailServing {
+  func fetchNewsArticle(id: Int, countsView: Bool) async throws -> PhotoPostDetail {
+    throw NuboAPIError.configuration
+  }
   func fetchPhotographer(id: Int) async throws -> PhotographerProfile {
     throw NuboAPIError.configuration
   }
@@ -15,7 +19,9 @@ extension PhotoPostDetailServing {
 }
 
 enum PhotoPostDetailEndpoint {
-  static func makeRequest(apiBaseURL: URL, postID: Int) throws -> URLRequest {
+  static func makeRequest(
+    apiBaseURL: URL, postID: Int, board: NuboBoard = .photo, countsView: Bool = false
+  ) throws -> URLRequest {
     guard postID > 0 else {
       throw NuboAPIError.invalidRequest
     }
@@ -25,9 +31,9 @@ enum PhotoPostDetailEndpoint {
       throw NuboAPIError.invalidRequest
     }
     components.queryItems = [
-      URLQueryItem(name: "id", value: "photo"),
+      URLQueryItem(name: "id", value: board.rawValue),
       URLQueryItem(name: "postUid", value: String(postID)),
-      URLQueryItem(name: "needUpdateHit", value: "0"),
+      URLQueryItem(name: "needUpdateHit", value: countsView ? "1" : "0"),
       URLQueryItem(name: "latestLimit", value: "5"),
     ]
     guard let url = components.url else {
@@ -111,10 +117,17 @@ struct PhotoPostDetailService: PhotoPostDetailServing {
   }
 
   func fetchPost(id: Int) async throws -> PhotoPostDetail {
-    let request = try PhotoPostDetailEndpoint.makeRequest(
-      apiBaseURL: client.apiBaseURL,
-      postID: id
-    )
+    try await fetchDetail(
+      PhotoPostDetailEndpoint.makeRequest(apiBaseURL: client.apiBaseURL, postID: id))
+  }
+
+  func fetchNewsArticle(id: Int, countsView: Bool) async throws -> PhotoPostDetail {
+    try await fetchDetail(
+      PhotoPostDetailEndpoint.makeRequest(
+        apiBaseURL: client.apiBaseURL, postID: id, board: .news, countsView: countsView))
+  }
+
+  private func fetchDetail(_ request: URLRequest) async throws -> PhotoPostDetail {
     let data = try await client.data(for: request)
 
     let envelope: BoardViewResponseDTO

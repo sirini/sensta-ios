@@ -334,6 +334,8 @@ enum CachedPhotoImagePhase {
 struct CachedAsyncPhotoImage<Content: View>: View {
   let url: URL?
   let targetSize: CGSize
+  /// 원래 비율에 맞춰 배치하는 화면에 방향을 반영한 이미지 크기를 알린다.
+  var onLoad: ((CGSize) -> Void)?
   @ViewBuilder let content: (CachedPhotoImagePhase) -> Content
 
   @Environment(\.displayScale) private var displayScale
@@ -360,6 +362,7 @@ struct CachedAsyncPhotoImage<Content: View>: View {
             displayScale: displayScale
           )
           try Task.checkCancellation()
+          onLoad?(decodedImage.image.size)
           if !reduceMotion && startedAt.duration(to: clock.now) > .milliseconds(100) {
             withAnimation(.easeOut(duration: 0.16)) {
               loadedImage = decodedImage.image

@@ -56,6 +56,7 @@ enum PushDeviceEndpoint {
 
 enum RemoteNotificationDestination: Hashable, Sendable {
   case post(Int)
+  case news(Int)
   case directMessage(Int)
 
   static func make(from userInfo: [AnyHashable: Any]) -> Self? {
@@ -64,6 +65,8 @@ enum RemoteNotificationDestination: Hashable, Sendable {
       return .directMessage(senderID)
     }
     guard let postID = integer(userInfo["postUid"]), postID > 0 else { return nil }
+    // GOAPI 448f201부터 게시판 id를 함께 보낸다. 값이 없으면 기존처럼 사진으로 연다.
+    if userInfo["boardId"] as? String == NuboBoard.news.rawValue { return .news(postID) }
     return .post(postID)
   }
 
@@ -333,7 +336,8 @@ final class PushNotificationManager: NSObject, AccountLogoutCoordinating {
 }
 
 extension PushNotificationManager: MessagingDelegate {
-  nonisolated func messaging(_ messaging: Messaging, didReceiveRegistration installationId: String?) {
+  nonisolated func messaging(_ messaging: Messaging, didReceiveRegistration installationId: String?)
+  {
     Task { @MainActor in receive(installationID: installationId) }
   }
 

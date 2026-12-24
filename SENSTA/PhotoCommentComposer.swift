@@ -73,7 +73,7 @@ final class PhotoCommentComposerModel {
       needsRetryConfirmation = false
       return PhotoComment(
         id: id, replyID: replyID ?? id, writer: user.name.nuboPlainText,
-        content: submitted.nuboPlainText, submitted: .now, likeCount: 0, writerID: user.uid)
+        content: submitted.nuboPlainText, submitted: .now, writerID: user.uid)
     } catch {
       guard generation == self.generation, identity == account.sessionIdentity else { return nil }
       if case NuboAPIError.server = error {
@@ -100,7 +100,7 @@ struct PhotoCommentComposer: View {
         HStack(alignment: .top) {
           VStack(alignment: .leading, spacing: 4) {
             Text("\(reply.writer)님에게 답글").font(.subheadline.weight(.medium))
-            Text(reply.content).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            Text(reply.content).font(.caption).foregroundStyle(SenstaTheme.secondary).lineLimit(2)
           }
           Spacer()
           Button("답글 취소", systemImage: "xmark.circle.fill") { model.reply = nil }
@@ -108,7 +108,7 @@ struct PhotoCommentComposer: View {
         }
       }
       TextField(
-        model.reply == nil ? "사진에 대한 이야기를 남겨보세요" : "답글을 입력하세요", text: $model.text, axis: .vertical
+        model.reply == nil ? "이야기를 남겨보세요" : "답글을 입력하세요", text: $model.text, axis: .vertical
       )
       .lineLimit(3...6).focused($focused)
       .disabled(model.isSending).accessibilityIdentifier("comment-draft")
@@ -116,7 +116,7 @@ struct PhotoCommentComposer: View {
         SenstaTheme.container, in: RoundedRectangle(cornerRadius: 12))
       HStack {
         if !model.hasMinimumLength {
-          Text("10자 이상 입력해 주세요").font(.caption).foregroundStyle(.secondary)
+          Text("10자 이상 입력해 주세요").font(.caption).foregroundStyle(SenstaTheme.secondary)
             .accessibilityIdentifier("comment-minimum-length")
         }
         Spacer()
@@ -132,7 +132,7 @@ struct PhotoCommentComposer: View {
         .disabled(!model.canSend).accessibilityIdentifier("comment-send")
       }
       if let error = model.error {
-        Text(error).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier(
+        Text(error).font(.caption).foregroundStyle(SenstaTheme.secondary).accessibilityIdentifier(
           "comment-write-error")
       }
     }

@@ -20,7 +20,7 @@ struct PasswordResetView: View {
           VStack(spacing: 12) {
             Image(systemName: "envelope.badge")
               .font(.system(size: 36))
-              .foregroundStyle(.secondary)
+              .foregroundStyle(SenstaTheme.secondary)
               .accessibilityHidden(true)
             Text("메일을 확인해 주세요")
               .font(.headline)
@@ -28,7 +28,7 @@ struct PasswordResetView: View {
               "입력한 주소가 SENSTA 계정에 등록되어 있다면 비밀번호 재설정 링크를 보냈어요. 링크는 10분 동안 한 번만 사용할 수 있어요."
             )
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SenstaTheme.secondary)
             .multilineTextAlignment(.center)
           }
           .frame(maxWidth: .infinity)
@@ -62,7 +62,7 @@ struct PasswordResetView: View {
             .accessibilityIdentifier("password-reset-email")
           Text("가입할 때 사용한 이메일로 재설정 링크를 보내드려요.")
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SenstaTheme.secondary)
         }
         Section {
           Button("재설정 메일 보내기") { Task { await requestReset() } }
@@ -79,7 +79,7 @@ struct PasswordResetView: View {
         Section {
           Label(error, systemImage: "exclamationmark.circle")
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SenstaTheme.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(error)

@@ -1,5 +1,11 @@
 import Foundation
 
+/// 앱이 다루는 NUBO 게시판.
+enum NuboBoard: String, Sendable {
+  case photo
+  case news
+}
+
 struct PhotoFeedPage: Equatable, Sendable {
   let totalPostCount: Int
   let posts: [PhotoPost]
@@ -15,8 +21,7 @@ struct PhotoPost: Identifiable, Equatable, Sendable {
   let viewCount: Int
   let coverURL: URL?
   let commentCount: Int
-  let likeCount: Int
-  let isLiked: Bool
+  var reactions = ReactionState()
   let writer: PhotoPostWriter
 }
 
@@ -90,12 +95,14 @@ struct BoardPostDTO: Decodable, Sendable {
   let comment: Int
   let like: Int
   let liked: Bool
+  let reactions: [String: Int]?
+  let myReaction: String?
   let writer: BoardWriterDTO
 
   func makePhotoPost(apiBaseURL: URL) -> PhotoPost {
     PhotoPost(
       id: uid,
-      title: title,
+      title: title.decodedHTMLEntities,
       content: content,
       submitted: Date(timeIntervalSince1970: Double(submitted) / 1_000),
       viewCount: hit,
@@ -104,8 +111,8 @@ struct BoardPostDTO: Decodable, Sendable {
         apiBaseURL: apiBaseURL
       ),
       commentCount: comment,
-      likeCount: like,
-      isLiked: liked,
+      reactions: ReactionState(
+        reactions: reactions, myReaction: myReaction, like: like, liked: liked),
       writer: PhotoPostWriter(
         id: writer.uid,
         name: writer.name,

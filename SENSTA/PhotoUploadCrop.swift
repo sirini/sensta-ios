@@ -178,7 +178,7 @@ struct PhotoUploadCropView: View {
 
         Text("프레임을 옮기거나 네 모서리를 끌어 자를 영역을 정하세요.")
           .font(.footnote)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(SenstaTheme.secondary)
           .multilineTextAlignment(.center)
       }
       .padding(.horizontal, 20)
@@ -210,7 +210,7 @@ struct PhotoUploadCropView: View {
             Button(option.label) { selectAspect(option) }
               .buttonStyle(.bordered)
               .buttonBorderShape(.capsule)
-              .tint(aspect == option ? .accentColor : .secondary)
+              .tint(aspect == option ? SenstaTheme.primary : SenstaTheme.secondary)
               .accessibilityAddTraits(aspect == option ? .isSelected : [])
               .accessibilityIdentifier("photo-crop-aspect-\(option.rawValue)")
           }

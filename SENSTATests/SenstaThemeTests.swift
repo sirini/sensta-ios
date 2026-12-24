@@ -4,15 +4,19 @@ import UIKit
 @testable import SENSTA
 
 struct SenstaThemeTests {
-  @Test func sharedWarmPaletteResolvesForLightAndDarkMode() {
-    #expect(hex(SenstaTheme.backgroundUIColor, style: .light) == 0xF8F3EB)
-    #expect(hex(SenstaTheme.backgroundUIColor, style: .dark) == 0x1C1612)
-    #expect(hex(SenstaTheme.surfaceUIColor, style: .light) == 0xFDFBF6)
-    #expect(hex(SenstaTheme.surfaceUIColor, style: .dark) == 0x261F1A)
-    #expect(hex(SenstaTheme.primaryUIColor, style: .light) == 0xB2583A)
-    #expect(hex(SenstaTheme.primaryUIColor, style: .dark) == 0xDB8F6C)
-    #expect(hex(SenstaTheme.containerUIColor, style: .light) == 0xF2ECE3)
-    #expect(hex(SenstaTheme.containerUIColor, style: .dark) == 0x2D241F)
+  @Test func sharedExhibitPaletteResolvesForLightAndDarkMode() {
+    #expect(hex(SenstaTheme.backgroundUIColor, style: .light) == 0xCCCCCC)
+    #expect(hex(SenstaTheme.backgroundUIColor, style: .dark) == 0x303030)
+    #expect(hex(SenstaTheme.surfaceUIColor, style: .light) == 0xF7F7F7)
+    #expect(hex(SenstaTheme.surfaceUIColor, style: .dark) == 0x454545)
+    #expect(hex(SenstaTheme.primaryUIColor, style: .light) == 0x262626)
+    #expect(hex(SenstaTheme.primaryUIColor, style: .dark) == 0xEDEDED)
+    #expect(hex(SenstaTheme.containerUIColor, style: .light) == 0xDADADA)
+    #expect(hex(SenstaTheme.containerUIColor, style: .dark) == 0x3B3B3B)
+  }
+
+  @Test func displayFontIsBundled() {
+    #expect(UIFont(name: SenstaTheme.displayFontName, size: 20) != nil)
   }
 
   private func hex(_ color: UIColor, style: UIUserInterfaceStyle) -> UInt32 {

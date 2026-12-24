@@ -95,13 +95,13 @@ struct PhotoCommentEditorSheet: View {
             .accessibilityIdentifier("comment-edit-draft")
           if trimmed.utf16.count < 2 {
             Text("2자 이상 입력해 주세요")
-              .font(.caption).foregroundStyle(.secondary)
+              .font(.caption).foregroundStyle(SenstaTheme.secondary)
               .accessibilityIdentifier("comment-edit-minimum-length")
           }
         }
         if let error {
           Section {
-            Text(error).foregroundStyle(.secondary)
+            Text(error).foregroundStyle(SenstaTheme.secondary)
               .accessibilityIdentifier("comment-edit-error")
           }
         }

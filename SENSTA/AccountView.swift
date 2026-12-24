@@ -40,7 +40,7 @@ struct AccountView: View {
               .accessibilityIdentifier("account-profile-image")
               VStack(alignment: .leading, spacing: 4) {
                 Text(user.name.nuboPlainText).font(.title3.weight(.semibold))
-                Text(user.id).font(.subheadline).foregroundStyle(.secondary)
+                Text(user.id).font(.subheadline).foregroundStyle(SenstaTheme.secondary)
               }
             }.padding(.vertical, 4)
             NavigationLink {
@@ -71,7 +71,7 @@ struct AccountView: View {
           Section("Apple 계정") {
             if session.appleLinked == true {
               Label("Apple ID 연결됨", systemImage: "checkmark.seal.fill")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SenstaTheme.secondary)
                 .accessibilityIdentifier("account-apple-linked")
             } else if session.appleLinked == false, let appleNonce {
               SENSTAAppleSignInButton(
@@ -92,7 +92,7 @@ struct AccountView: View {
                 .onAppear { detent = .large }
             } label: {
               Label("계정 및 데이터 삭제", systemImage: "trash")
-                .foregroundStyle(.red)
+                .foregroundStyle(SenstaTheme.error)
             }
             .disabled(session.isBusy)
             .accessibilityIdentifier("account-delete-navigation")
@@ -126,7 +126,7 @@ struct AccountView: View {
               if let error = session.error {
                 Label(error, systemImage: "exclamationmark.circle")
                   .font(.footnote)
-                  .foregroundStyle(.secondary)
+                  .foregroundStyle(SenstaTheme.secondary)
                   .fixedSize(horizontal: false, vertical: true)
                   .frame(maxWidth: .infinity, alignment: .leading)
                   .accessibilityElement(children: .combine)
@@ -135,11 +135,11 @@ struct AccountView: View {
               }
               Text("Apple로 처음 로그인하면 새 계정이 만들어져요. 기존 계정은 먼저 로그인한 뒤 Apple ID를 연결하세요.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SenstaTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
               HStack {
                 Rectangle().frame(height: 1).foregroundStyle(SenstaTheme.outlineVariant)
-                Text("또는").font(.caption).foregroundStyle(.secondary)
+                Text("또는").font(.caption).foregroundStyle(SenstaTheme.secondary)
                 Rectangle().frame(height: 1).foregroundStyle(SenstaTheme.outlineVariant)
               }
               .accessibilityHidden(true)
@@ -198,7 +198,7 @@ struct AccountView: View {
           Section { ProgressView("로그인 정보를 확인하는 중…") }.listRowBackground(rowBackground)
         }
         if let error = session.error, session.user != nil || session.needsRestoration {
-          Section { Text(error).font(.subheadline).foregroundStyle(.secondary) }
+          Section { Text(error).font(.subheadline).foregroundStyle(SenstaTheme.secondary) }
             .accessibilityIdentifier("account-error").listRowBackground(rowBackground)
         }
       }
@@ -344,7 +344,7 @@ struct AccountAvatar: View {
         image.resizable().scaledToFill()
       } else {
         Image(systemName: "person.crop.circle.fill")
-          .resizable().scaledToFit().foregroundStyle(.secondary)
+          .resizable().scaledToFit().foregroundStyle(SenstaTheme.secondary)
           .background(SenstaTheme.containerHigh)
       }
     }

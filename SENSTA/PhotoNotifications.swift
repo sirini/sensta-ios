@@ -9,13 +9,14 @@ struct PhotoNotification: Identifiable, Equatable, Sendable {
   let senderProfileURL: URL?
   let type: Int
   let postID: Int
-  let isRead: Bool
+  var isRead: Bool
   let submitted: Date
+  var isNews = false
 
   var message: String {
     switch type {
-    case 0: "내 게시글을 좋아합니다"
-    case 1: "내 댓글을 좋아합니다"
+    case 0: "내 게시글에 리액션을 남겼습니다"
+    case 1: "내 댓글에 리액션을 남겼습니다"
     case 2: "내 게시글에 댓글을 남겼습니다"
     case 3: "내 댓글에 답글을 남겼습니다"
     default: "나에게 메시지를 보냈습니다"
@@ -49,6 +50,7 @@ struct PhotoNotificationDTO: Decodable, Sendable {
   let uid: Int
   let fromUser: PhotoNotificationWriterDTO
   let type: Int
+  let id: String?
   let postUid: Int
   let checked: Bool
   let timestamp: Int64
@@ -62,7 +64,8 @@ struct PhotoNotificationDTO: Decodable, Sendable {
       type: type,
       postID: postUid,
       isRead: checked,
-      submitted: Date(timeIntervalSince1970: Double(timestamp) / 1_000)
+      submitted: Date(timeIntervalSince1970: Double(timestamp) / 1_000),
+      isNews: id == NuboBoard.news.rawValue
     )
   }
 }
@@ -169,10 +172,9 @@ final class PhotoNotificationCenter {
       guard identity == account.sessionIdentity else { return }
       notifications = notifications.map { item in
         guard item.id == notification.id else { return item }
-        return PhotoNotification(
-          id: item.id, senderID: item.senderID, senderName: item.senderName,
-          senderProfileURL: item.senderProfileURL, type: item.type, postID: item.postID,
-          isRead: true, submitted: item.submitted)
+        var item = item
+        item.isRead = true
+        return item
       }
     } catch is CancellationError {
     } catch {
@@ -190,10 +192,9 @@ final class PhotoNotificationCenter {
       try JSONDecoder().decode(PhotoNotificationAcknowledgementDTO.self, from: data).checked()
       guard identity == account.sessionIdentity else { return }
       notifications = notifications.map { item in
-        PhotoNotification(
-          id: item.id, senderID: item.senderID, senderName: item.senderName,
-          senderProfileURL: item.senderProfileURL, type: item.type, postID: item.postID,
-          isRead: true, submitted: item.submitted)
+        var item = item
+        item.isRead = true
+        return item
       }
     } catch is CancellationError {
     } catch {
@@ -223,7 +224,7 @@ struct PhotoNotificationBell: View {
       .overlay(alignment: .topTrailing) {
         if hasUnread {
           Circle()
-            .fill(.red)
+            .fill(SenstaTheme.dot)
             .frame(width: 9, height: 9)
             .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 1.5))
             .padding(5)
@@ -292,6 +293,13 @@ struct PhotoNotificationsView: View {
                 notificationRow(notification)
               }
               .buttonStyle(.plain)
+            } else if notification.isNews {
+              NavigationLink {
+                NewsArticleView(postID: notification.postID, detailService: detailService)
+                  .task { await center.markRead(notification, using: account) }
+              } label: {
+                notificationRow(notification)
+              }
             } else {
               NavigationLink {
                 PhotoPostDetailView(postID: notification.postID, service: detailService)
@@ -367,15 +375,15 @@ struct PhotoNotificationsView: View {
     HStack(alignment: .center, spacing: 12) {
       Image(systemName: "bell.badge")
         .font(.title3)
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(SenstaTheme.primary)
         .accessibilityHidden(true)
       Text(message)
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(SenstaTheme.secondary)
         .fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 4)
       Button(actionTitle, action: action)
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.senstaProminent)
         .controlSize(.small)
     }
     .padding(.horizontal, 16)
@@ -388,18 +396,18 @@ struct PhotoNotificationsView: View {
   private func notificationRow(_ notification: PhotoNotification) -> some View {
     HStack(spacing: 12) {
       Image(systemName: notification.systemImage)
-        .foregroundStyle(notification.isRead ? Color.secondary : Color.accentColor)
+        .foregroundStyle(notification.isRead ? SenstaTheme.secondary : SenstaTheme.primary)
         .frame(width: 28)
       VStack(alignment: .leading, spacing: 4) {
         Text("\(notification.senderName)님이 \(notification.message)")
           .fontWeight(notification.isRead ? .regular : .semibold)
         Text(notification.submitted, format: .relative(presentation: .named))
           .font(.caption)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(SenstaTheme.secondary)
       }
       Spacer(minLength: 8)
       if !notification.isRead {
-        Circle().fill(.red).frame(width: 8, height: 8).accessibilityHidden(true)
+        Circle().fill(SenstaTheme.dot).frame(width: 8, height: 8).accessibilityHidden(true)
       }
     }
     .padding(.vertical, 6)

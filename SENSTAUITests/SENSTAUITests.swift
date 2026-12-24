@@ -115,7 +115,7 @@ final class SENSTAUITests: XCTestCase {
     XCTAssertEqual(commentLike.value as? String, "2개")
     commentLike.tap()
     expectation(
-      for: NSPredicate(format: "label == %@ AND value == %@", "댓글 좋아요 취소", "3개"),
+      for: NSPredicate(format: "label == %@ AND value == %@", "좋아요 취소", "3개"),
       evaluatedWith: commentLike)
     waitForExpectations(timeout: 5)
     let draft = app.descendants(matching: .any).matching(identifier: "comment-draft").firstMatch
@@ -140,6 +140,9 @@ final class SENSTAUITests: XCTestCase {
     draft.tap()
     draft.typeText("Thank you for sharing")
     send.tap()
+    for _ in 0..<4 where !app.staticTexts["Thank you for sharing"].waitForExistence(timeout: 1) {
+      app.swipeUp()
+    }
     XCTAssertTrue(app.staticTexts["Thank you for sharing"].waitForExistence(timeout: 5))
     let screenshot = XCTAttachment(screenshot: app.screenshot())
     screenshot.name = "Inline comment and reply"
@@ -209,6 +212,12 @@ final class SENSTAUITests: XCTestCase {
     editDraft.typeText("Edited comment text")
     let editSave = app.buttons["comment-edit-save"]
     XCTAssertTrue(editSave.waitForExistence(timeout: 5))
+    // 키보드가 올라오며 시트가 커지는 동안에는 버튼이 움직이므로 멈춘 뒤에 누른다.
+    var frame = CGRect.null
+    for _ in 0..<10 where frame != editSave.frame {
+      frame = editSave.frame
+      Thread.sleep(forTimeInterval: 0.5)
+    }
     XCTAssertTrue(editSave.isHittable)
     editSave.tap()
     XCTAssertTrue(app.navigationBars["댓글 수정"].waitForNonExistence(timeout: 10))
@@ -222,6 +231,9 @@ final class SENSTAUITests: XCTestCase {
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
     draft.typeText("Reply that must remain")
     app.buttons["comment-send"].tap()
+    for _ in 0..<4 where !app.staticTexts["Reply that must remain"].waitForExistence(timeout: 1) {
+      app.swipeUp()
+    }
     XCTAssertTrue(app.staticTexts["Reply that must remain"].waitForExistence(timeout: 5))
 
     for _ in 0..<4 where !rootDelete.isHittable { app.swipeUp() }
@@ -281,8 +293,9 @@ final class SENSTAUITests: XCTestCase {
     add(capture)
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(card.waitForExistence(timeout: 5))
-    XCTAssertTrue(app.staticTexts["photo-feed-like-1"].exists)
-    XCTAssertEqual(app.staticTexts["photo-feed-like-1"].label, "좋아요 2개")
+    let feedLike = app.buttons["photo-feed-like-1"]
+    XCTAssertTrue(feedLike.exists)
+    XCTAssertEqual(feedLike.value as? String, "2개")
     card.tap()
     for _ in 0..<4 where !like.isHittable { app.swipeUp() }
     XCTAssertEqual(like.value as? String, "2개")
@@ -290,6 +303,73 @@ final class SENSTAUITests: XCTestCase {
     expectation(
       for: NSPredicate(format: "label == %@ AND value == %@", "좋아요", "1개"), evaluatedWith: like)
     waitForExpectations(timeout: 5)
+  }
+
+  @MainActor
+  func testReactionPickerDoubleTapAndNewsReading() throws {
+    let app = XCUIApplication()
+    app.launchArguments = ["--ui-test-viewer"]
+    app.launch()
+    let card = app.buttons.matching(identifier: "photo-feed-card").firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 10))
+
+    // 로그인하지 않고 두 번 누르면 로그인 화면이 열린다.
+    card.doubleTap()
+    let email = app.textFields["account-email"]
+    XCTAssertTrue(email.waitForExistence(timeout: 5))
+    email.tap()
+    email.typeText("photo@example.com")
+    app.secureTextFields["account-password"].tap()
+    app.secureTextFields["account-password"].typeText("test-password")
+    app.buttons["account-signin"].tap()
+    XCTAssertTrue(app.buttons["account-logout"].waitForExistence(timeout: 5))
+    app.buttons["account-close"].tap()
+
+    // 두 번 누르기는 좋아요를 남기기만 하고 다시 눌러도 취소하지 않는다.
+    let feedLike = app.buttons["photo-feed-like-1"]
+    XCTAssertTrue(feedLike.waitForExistence(timeout: 5))
+    let liked = NSPredicate(format: "label == %@ AND value == %@", "좋아요 취소", "2개")
+    card.doubleTap()
+    expectation(for: liked, evaluatedWith: feedLike)
+    waitForExpectations(timeout: 5)
+    card.doubleTap()
+    XCTAssertFalse(app.staticTexts["photo-detail-title"].waitForExistence(timeout: 1))
+    XCTAssertEqual(feedLike.value as? String, "2개")
+
+    // 다른 리액션을 고르면 좋아요에서 옮겨 간다.
+    app.buttons["photo-feed-reaction-add-1"].tap()
+    let fire = app.buttons["reaction-picker-fire"]
+    XCTAssertTrue(fire.waitForExistence(timeout: 5))
+    attach(app, "Reaction picker")
+    fire.tap()
+    let feedFire = app.buttons["photo-feed-fire-1"]
+    XCTAssertTrue(feedFire.waitForExistence(timeout: 5))
+    XCTAssertEqual(feedFire.label, "멋져요 취소")
+    XCTAssertEqual(feedLike.value as? String, "1개")
+    attach(app, "Feed with reaction")
+
+    app.buttons["home-news-list"].tap()
+    XCTAssertTrue(app.staticTexts["news-heading"].waitForExistence(timeout: 5))
+    let item = app.buttons["news-item-301"]
+    XCTAssertTrue(item.waitForExistence(timeout: 5))
+    attach(app, "News list")
+    item.tap()
+    XCTAssertTrue(app.staticTexts["news-article-title"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["핵심 요약 & 안내"].exists)
+    XCTAssertTrue(app.buttons["news-share"].exists)
+    attach(app, "News article")
+    let tag = app.buttons["news-tag-40"]
+    for _ in 0..<4 where !tag.isHittable { app.swipeUp() }
+    tag.tap()
+    XCTAssertTrue(app.staticTexts["#카메라"].waitForExistence(timeout: 5))
+  }
+
+  @MainActor
+  private func attach(_ app: XCUIApplication, _ name: String) {
+    let capture = XCTAttachment(screenshot: app.screenshot())
+    capture.name = name
+    capture.lifetime = .keepAlways
+    add(capture)
   }
 
   @MainActor
@@ -1082,7 +1162,7 @@ final class SENSTAUITests: XCTestCase {
     app.launch()
 
     XCTAssertTrue(
-      app.images.matching(identifier: "sensta-feed-wordmark").firstMatch.waitForExistence(
+      app.staticTexts.matching(identifier: "sensta-feed-wordmark").firstMatch.waitForExistence(
         timeout: 30
       )
     )
@@ -1101,7 +1181,7 @@ final class SENSTAUITests: XCTestCase {
     XCTAssertEqual(card.frame.minY, windowFrame.minY, accuracy: 1)
     XCTAssertEqual(card.frame.maxY, windowFrame.maxY, accuracy: 1)
     XCTAssertTrue(
-      app.images.matching(identifier: "sensta-feed-wordmark").firstMatch.exists
+      app.staticTexts.matching(identifier: "sensta-feed-wordmark").firstMatch.exists
     )
   }
 

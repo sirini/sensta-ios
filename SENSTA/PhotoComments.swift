@@ -8,9 +8,8 @@ struct PhotoComment: Identifiable, Equatable, Sendable {
   let writer: String
   var content: String
   let submitted: Date
-  var likeCount: Int
+  var reactions = ReactionState()
   var writerID = 0
-  var isLiked = false
   var canReply = true
 
   var isReply: Bool { replyID > 0 && replyID != id }
@@ -52,33 +51,6 @@ enum PhotoCommentsEndpoint {
   }
 }
 
-enum PhotoCommentLikeEndpoint {
-  static func request(baseURL: URL, boardID: Int, commentID: Int, liked: Bool) throws
-    -> URLRequest
-  {
-    guard boardID > 0, commentID > 0 else { throw NuboAPIError.invalidRequest }
-    struct Body: Encodable {
-      let boardUid: Int
-      let commentUid: Int
-      let liked: Bool
-    }
-    var request = try AccountEndpoint.request(
-      baseURL: baseURL, path: "comment/like", method: "PATCH")
-    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    request.httpBody = try JSONEncoder().encode(
-      Body(boardUid: boardID, commentUid: commentID, liked: liked))
-    return request
-  }
-
-  struct Response: Decodable {
-    let success: Bool
-    let code: Int
-    func check() throws {
-      guard success, code == 0 else { throw NuboAPIError.server(code: code, message: "") }
-    }
-  }
-}
-
 struct PhotoCommentsResponseDTO: Decodable {
   let success: Bool
   let error: String
@@ -98,6 +70,8 @@ struct PhotoCommentsResponseDTO: Decodable {
     let writer: BoardWriterDTO
     let like: Int
     let liked: Bool
+    let reactions: [String: Int]?
+    let myReaction: String?
     let submitted: Int64
     let status: Int
     let content: String
@@ -113,8 +87,10 @@ struct PhotoCommentsResponseDTO: Decodable {
       PhotoComment(
         id: $0.uid, replyID: $0.replyUid, writer: $0.writer.name,
         content: $0.content == "(deleted)" ? "삭제된 댓글입니다." : $0.content.nuboPlainText,
-        submitted: Date(timeIntervalSince1970: Double($0.submitted) / 1_000), likeCount: $0.like,
-        writerID: $0.writer.uid, isLiked: $0.liked,
+        submitted: Date(timeIntervalSince1970: Double($0.submitted) / 1_000),
+        reactions: ReactionState(
+          reactions: $0.reactions, myReaction: $0.myReaction, like: $0.like, liked: $0.liked),
+        writerID: $0.writer.uid,
         canReply: $0.uid > 0 && $0.content != "(deleted)")
     }
     let limit = PhotoCommentsEndpoint.pageSize
@@ -138,9 +114,13 @@ final class PhotoCommentsViewModel {
   private var localComments: [Int: PhotoComment] = [:]
   private var refreshRequested = false
   private var personalizedIdentity: UUID?
-  private(set) var pendingLikeIDs: Set<Int> = []
-  private(set) var likeErrors: [Int: String] = [:]
-  private var uncertainLikeIDs: Set<Int> = []
+  private(set) var pendingReactionIDs: Set<Int> = []
+  private(set) var reactionErrors: [Int: String] = [:]
+  /// 목록을 다시 읽는 동안 바뀐 리액션을 오래된 응답이 덮지 않도록 순서를 함께 기억한다.
+  private var localReactions: [Int: (state: ReactionState, revision: Int)] = [:]
+  private var reactionRevision = 0
+  /// 전송 중에 계정이 바뀌면 미리 보여 준 개수를 되돌리기 위한 직전 상태.
+  private var reactionsBeforePending: [Int: ReactionState] = [:]
   private(set) var pendingManagementIDs: Set<Int> = []
   private(set) var managementErrors: [Int: String] = [:]
   private var uncertainRemovalIDs: Set<Int> = []
@@ -148,15 +128,17 @@ final class PhotoCommentsViewModel {
 
   func accountChanged() {
     personalizedIdentity = nil
-    pendingLikeIDs = []
-    likeErrors = [:]
-    uncertainLikeIDs = []
+    for (id, state) in reactionsBeforePending { updateComment(id: id) { $0.reactions = state } }
+    reactionsBeforePending = [:]
+    pendingReactionIDs = []
+    reactionErrors = [:]
+    localReactions = [:]
     pendingManagementIDs = []
     managementErrors = [:]
     uncertainRemovalIDs = []
-    for index in serverComments.indices { serverComments[index].isLiked = false }
+    for index in serverComments.indices { serverComments[index].reactions.mine = nil }
     for (id, var comment) in localComments {
-      comment.isLiked = false
+      comment.reactions.mine = nil
       localComments[id] = comment
     }
     comments = merged(serverComments)
@@ -214,32 +196,41 @@ final class PhotoCommentsViewModel {
     await load(reset: false, account: account)
   }
 
-  func toggleLike(commentID: Int, account: AccountSession) async {
-    guard hasPersonalizedState(for: account), let baseURL = account.apiBaseURL,
-      !pendingLikeIDs.contains(commentID), !uncertainLikeIDs.contains(commentID),
-      let comment = comments.first(where: { $0.id == commentID })
+  /// 화면을 먼저 바꾸고 서버 응답으로 확정한다. 실패하면 되돌리며 그대로 다시 시도할 수 있다.
+  func setReaction(_ reaction: PhotoReaction?, commentID: Int, account: AccountSession) async {
+    guard account.user != nil, let baseURL = account.apiBaseURL,
+      !pendingReactionIDs.contains(commentID),
+      let previous = comments.first(where: { $0.id == commentID })?.reactions
     else { return }
     let identity = account.sessionIdentity
-    let desired = !comment.isLiked
-    pendingLikeIDs.insert(commentID)
-    likeErrors[commentID] = nil
-    defer { if identity == account.sessionIdentity { pendingLikeIDs.remove(commentID) } }
-    do {
-      let request = try PhotoCommentLikeEndpoint.request(
-        baseURL: baseURL, boardID: boardID, commentID: commentID, liked: desired)
-      let data = try await account.sendAuthenticated(request)
-      try JSONDecoder().decode(PhotoCommentLikeEndpoint.Response.self, from: data).check()
-      guard identity == account.sessionIdentity else { return }
-      updateComment(id: commentID) {
-        $0.isLiked = desired
-        $0.likeCount = max(0, $0.likeCount + (desired ? 1 : -1))
+    pendingReactionIDs.insert(commentID)
+    reactionsBeforePending[commentID] = previous
+    reactionErrors[commentID] = nil
+    applyReactions(previous.changed(to: reaction), commentID: commentID)
+    defer {
+      if identity == account.sessionIdentity {
+        pendingReactionIDs.remove(commentID)
+        reactionsBeforePending[commentID] = nil
       }
+    }
+    do {
+      let request = try ReactionEndpoint.request(
+        baseURL: baseURL, boardID: boardID, target: .comment(commentID), reaction: reaction)
+      let data = try await account.sendAuthenticated(request)
+      let state = try JSONDecoder().decode(ReactionEndpoint.Response.self, from: data).state()
+      guard identity == account.sessionIdentity else { return }
+      applyReactions(state, commentID: commentID)
     } catch {
       guard identity == account.sessionIdentity else { return }
-      // 응답 유실 시 서버 반영 여부를 알 수 없으므로 다시 읽기 전에는 재전송하지 않는다.
-      uncertainLikeIDs.insert(commentID)
-      likeErrors[commentID] = "좋아요 상태를 확인하지 못했어요."
+      applyReactions(previous, commentID: commentID)
+      reactionErrors[commentID] = "리액션을 남기지 못했어요. 다시 시도해 주세요."
     }
+  }
+
+  private func applyReactions(_ state: ReactionState, commentID: Int) {
+    reactionRevision += 1
+    localReactions[commentID] = (state, reactionRevision)
+    updateComment(id: commentID) { $0.reactions = state }
   }
 
   func modify(commentID: Int, content: String, account: AccountSession) async -> Bool {
@@ -295,8 +286,8 @@ final class PhotoCommentsViewModel {
       } else {
         serverComments.removeAll { $0.id == commentID }
         localComments.removeValue(forKey: commentID)
-        pendingLikeIDs.remove(commentID)
-        likeErrors[commentID] = nil
+        pendingReactionIDs.remove(commentID)
+        reactionErrors[commentID] = nil
         comments = merged(serverComments)
         totalCount = max(0, baselineCount - 1)
       }
@@ -355,19 +346,26 @@ final class PhotoCommentsViewModel {
       var updated = reset ? [] : serverComments
       var seen = Set(updated.map(\.id))
       let initialCount = updated.count
+      let requestRevision = reactionRevision
       while true {
         let page = try await fetchPage(page: pageNumber, account: account)
         try Task.checkCancellation()
         updated += page.comments.filter { seen.insert($0.id).inserted }
         pageNumber += 1
         if updated.count > initialCount || !page.hasMore {
-          for comment in updated { localComments.removeValue(forKey: comment.id) }
+          for index in updated.indices {
+            let id = updated[index].id
+            localComments.removeValue(forKey: id)
+            guard let local = localReactions[id] else { continue }
+            if pendingReactionIDs.contains(id) || local.revision > requestRevision {
+              updated[index].reactions = local.state
+            }
+          }
           serverComments = updated
           comments = merged(updated)
           totalCount = page.totalCount
           personalizedIdentity = account?.user == nil ? nil : account?.sessionIdentity
-          uncertainLikeIDs = []
-          likeErrors = [:]
+          reactionErrors = [:]
           uncertainRemovalIDs = []
           managementErrors = [:]
           hasLoaded = true
@@ -419,7 +417,7 @@ struct PhotoCommentsSection: View {
             Task { await model.refresh(account: account) }
           }
           .labelStyle(.iconOnly)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(SenstaTheme.secondary)
           .disabled(model.isLoading)
         }
         if let account {
@@ -450,18 +448,32 @@ struct PhotoCommentsSection: View {
             HStack(alignment: .firstTextBaseline) {
               if comment.isReply {
                 Image(systemName: "arrow.turn.down.right")
-                  .foregroundStyle(.tertiary)
+                  .foregroundStyle(SenstaTheme.secondary)
                   .accessibilityLabel("답글")
               }
               Text(comment.writer).font(.subheadline.weight(.semibold))
               Spacer(minLength: 8)
               Text(comment.submitted, format: .dateTime.month().day())
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(SenstaTheme.secondary)
             }
             Text(comment.content)
               .font(.body)
               .textSelection(.enabled)
               .fixedSize(horizontal: false, vertical: true)
+            if comment.canReply {
+              ReactionBar(
+                state: comment.reactions, identifier: { "comment-\($0)-\(comment.id)" }
+              ) { reaction in
+                guard let account, account.user != nil else {
+                  showsLogin = true
+                  return
+                }
+                let next = comment.reactions.mine == reaction ? nil : reaction
+                Task {
+                  await model.setReaction(next, commentID: comment.id, account: account)
+                }
+              }
+            }
             HStack(spacing: 18) {
               if comment.canReply && account != nil {
                 Button("답글", systemImage: "arrowshape.turn.up.left") {
@@ -480,35 +492,6 @@ struct PhotoCommentsSection: View {
                 .disabled(composer.isSending)
                 .accessibilityIdentifier("comment-reply-\(comment.id)")
               }
-              if let account {
-                Button {
-                  guard account.user != nil else {
-                    showsLogin = true
-                    return
-                  }
-                  Task {
-                    if model.hasPersonalizedState(for: account) {
-                      await model.toggleLike(commentID: comment.id, account: account)
-                    } else {
-                      await model.refresh(account: account)
-                    }
-                  }
-                } label: {
-                  Label(
-                    comment.likeCount > 0 ? comment.likeCount.formatted() : "좋아요",
-                    systemImage: comment.isLiked ? "heart.fill" : "heart")
-                }
-                .font(.caption)
-                .foregroundStyle(comment.isLiked ? Color.red : Color.secondary)
-                .disabled(model.pendingLikeIDs.contains(comment.id) || model.isLoading)
-                .accessibilityLabel(comment.isLiked ? "댓글 좋아요 취소" : "댓글 좋아요")
-                .accessibilityValue("\(comment.likeCount)개")
-                .accessibilityIdentifier("comment-like-\(comment.id)")
-              } else if comment.likeCount > 0 {
-                Label("\(comment.likeCount)", systemImage: "heart")
-                  .font(.caption).foregroundStyle(.secondary)
-                  .accessibilityLabel("좋아요 \(comment.likeCount)개")
-              }
               if let account, model.canManage(comment, account: account) {
                 Button {
                   editingComment = comment
@@ -518,7 +501,7 @@ struct PhotoCommentsSection: View {
                     .contentShape(Rectangle())
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SenstaTheme.secondary)
                 .disabled(model.pendingManagementIDs.contains(comment.id))
                 .accessibilityIdentifier("comment-edit-\(comment.id)")
                 Button(role: .destructive) {
@@ -533,21 +516,14 @@ struct PhotoCommentsSection: View {
                 .disabled(model.pendingManagementIDs.contains(comment.id))
                 .accessibilityIdentifier("comment-delete-\(comment.id)")
               }
-              if model.pendingLikeIDs.contains(comment.id) {
-                ProgressView().controlSize(.small).accessibilityLabel("댓글 좋아요 처리 중")
-              }
             }
-            if let error = model.likeErrors[comment.id] {
-              HStack {
-                Text(error).font(.caption).foregroundStyle(.secondary)
-                Button("상태 다시 확인") { Task { await model.refresh(account: account) } }
-                  .font(.caption)
-                  .accessibilityIdentifier("comment-like-retry-\(comment.id)")
-              }
+            if let error = model.reactionErrors[comment.id] {
+              Text(error).font(.caption).foregroundStyle(SenstaTheme.secondary)
+                .accessibilityIdentifier("comment-reaction-error-\(comment.id)")
             }
             if let error = model.managementErrors[comment.id] {
               HStack {
-                Text(error).font(.caption).foregroundStyle(.secondary)
+                Text(error).font(.caption).foregroundStyle(SenstaTheme.secondary)
                   .accessibilityIdentifier("comment-management-error-\(comment.id)")
                 Button("목록 새로고침") { Task { await model.refresh(account: account) } }
                   .font(.caption)
@@ -561,7 +537,7 @@ struct PhotoCommentsSection: View {
           ProgressView().frame(maxWidth: .infinity)
         } else if let error = model.error {
           VStack(spacing: 12) {
-            Text(error).foregroundStyle(.secondary)
+            Text(error).foregroundStyle(SenstaTheme.secondary)
             Button("다시 시도") {
               Task { await model.retry(account: account) }
             }
