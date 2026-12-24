@@ -7,7 +7,7 @@
 
 - App Store Connect 앱: `SENSTA`, Apple ID `6808687447`, SKU `sensta-ios`
 - bundle ID: `me.sensta.ios`
-- 출시 중: `1.0 (2)` (2026-09-14) / 준비 중: `1.1 (3)`
+- 출시 중: `1.0 (2)` (2026-09-14) / 심사 중: `1.1 (3)` (2026-12-25 제출)
 - 지원 범위: iOS 17 이상, iPhone 전용
 - 가격·지역: 무료, 대한민국
 - 카테고리: 사진 및 비디오 / 소셜 네트워킹
@@ -165,7 +165,9 @@ Apple이 받는 최고 해상도 세트이며 더 작은 iPhone 규격에 재사
 
 스크린샷에는 테스트용 개인정보, 이메일, 푸시 토큰이나 운영자 전용 정보가 보이지 않아야 한다.
 
-1.1용 새 화면 5장은 `build/AppStoreScreenshots/1.1-6.9-inch/`에 있다. 1.0에서 쓴 5장은 `build/AppStoreScreenshots/6.9-inch/`에 생성했다. 모두 실제 공개 운영 데이터,
+1.1용 새 화면 5장은 `build/AppStoreScreenshots/upload-6.9-inch/`에 있다. 6.9형(대형 디스플레이) 칸에 올린다.
+"파일 크기가 유효하지 않습니다"는 용량이 아니라 픽셀 크기가 그 칸과 다르다는 뜻이다. 기기에서 찍은 PNG는 알파 채널을
+제거해야 한다. 1.0에서 쓴 5장은 `build/AppStoreScreenshots/6.9-inch/`에 생성했다. 모두 실제 공개 운영 데이터,
 1320×2868, alpha 없는 PNG이며 시각 확인도 마쳤다.
 
 ## App Privacy 입력표
