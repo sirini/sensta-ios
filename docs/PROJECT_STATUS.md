@@ -31,15 +31,15 @@
   `.secondary`는 회색 벽에서 흐려지므로 보조 글자는 `SenstaTheme.secondary`를 직접 쓴다. 이전 웜톤 팔레트와
   Oleo Script 워드마크는 제거했다.
 - **알림**: 푸시의 `boardId`와 알림 목록의 `id`가 `news`이면 기사를, 아니면 사진을 연다.
-- [이식 안내서](ANDROID_2_2_PARITY.md)의 1~4단계를 반영했다. 전시 디자인은 적용한 상태이며 제품 소유자의 최종 확인을
-  기다린다. 5단계(답글이 달린 답글 삭제 표시)는 하지 않았다. `boardId`가 없는 배포 전 푸시는 사진으로만 연다.
+- [이식 안내서](ANDROID_2_2_PARITY.md)의 1~4단계를 반영했다. 5단계(답글이 달린 답글 삭제 표시)는 하지 않았다. `boardId`가 없는 배포 전 푸시는 사진으로만 연다.
 - 서버 변경은 없다. 운영 GOAPI `448f201`의 Android용 계약을 그대로 쓴다.
 - 검증: iOS 27.0 시뮬레이터에서 단위 161개·UI 33개 통과. iPhone 15 Pro Max(iOS 27.3)에서도 전체를 돌려 댓글 UI
   테스트 2개만 실패했고, 스크롤과 시트 이동을 기다리도록 테스트를 고친 뒤 통과했다(기기 단위 테스트는 Xcode 27.3
   빌드로도 통과). 운영 데이터의 피드·상세·탐색·소식을 라이트·다크 캡처로 확인했다.
-- Xcode 27.3으로 `build/SENSTA-1.1-3.xcarchive`를 만들었다. App Store export는 Apple Developer의 새 Program License
-  Agreement 동의가 필요하다는 오류로 멈췄다.
-- 남은 일: 제품 소유자의 계약 동의와 실기기 QA(실계정 리액션·푸시 이동), 새 스크린샷, export 재시도, 업로드·제출.
+- 커밋 `cafa4b9`에서 Xcode 27.3으로 만든 `build/SENSTA-1.1-3.xcarchive`의 App Store export에 성공했다. 배포 서명,
+  production APNs, Apple 로그인, `get-task-allow=false`를 확인했다. 아직 업로드하지 않았다.
+- 제품 소유자가 Android와 같은 전시 디자인을 확정했다.
+- 남은 일: 실기기 QA(실계정 리액션·푸시 이동), 업로드, 스크린샷·새로운 기능 문구 입력, 심사 제출.
 
 ## 현재 단계
 

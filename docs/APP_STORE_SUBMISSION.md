@@ -165,7 +165,7 @@ Apple이 받는 최고 해상도 세트이며 더 작은 iPhone 규격에 재사
 
 스크린샷에는 테스트용 개인정보, 이메일, 푸시 토큰이나 운영자 전용 정보가 보이지 않아야 한다.
 
-1.1은 디자인이 바뀌었으므로 새로 촬영해 교체한다. 1.0에서 쓴 5장은 `build/AppStoreScreenshots/6.9-inch/`에 생성했다. 모두 실제 공개 운영 데이터,
+1.1용 새 화면 5장은 `build/AppStoreScreenshots/1.1-6.9-inch/`에 있다. 1.0에서 쓴 5장은 `build/AppStoreScreenshots/6.9-inch/`에 생성했다. 모두 실제 공개 운영 데이터,
 1320×2868, alpha 없는 PNG이며 시각 확인도 마쳤다.
 
 ## App Privacy 입력표
