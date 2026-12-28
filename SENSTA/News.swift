@@ -99,6 +99,7 @@ private struct NewsList: View {
           }
           .padding(.top, 12)
           .padding(.bottom, 16)
+          PolicyNoticeCard(account: account).padding(.bottom, 20)
           content(width: width)
         }
         .padding(.horizontal, 20)

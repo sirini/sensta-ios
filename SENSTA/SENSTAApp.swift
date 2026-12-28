@@ -240,7 +240,9 @@ extension ContentView {
     private var editedStudioContent: String?
     private var editedStudioTags: [String] = []
     private var deletedStudioPostIDs = Set<Int>()
+    private var consentRecords: [[String: Any]] = []
     func data(for request: URLRequest) async throws -> Data {
+      if let response = try consentResponse(for: request) { return response }
       if request.url?.path.hasSuffix("/board/list") == true {
         guard request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer ") == true
         else { throw NuboAPIError.httpStatus(401) }
@@ -586,6 +588,42 @@ extension ContentView {
         "success": true, "code": 0, "error": "", "result": result,
       ])
     }
+    /// 인자가 없으면 약관 조회를 배포하기 전의 서버처럼 답한다.
+    private func consentResponse(for request: URLRequest) throws -> Data? {
+      let path = request.url?.path ?? ""
+      let isLegal = path == "/api/legal/versions"
+      guard isLegal || path.hasSuffix("/auth/user/consent") else { return nil }
+      guard ProcessInfo.processInfo.arguments.contains("--ui-test-consent") else {
+        throw NuboAPIError.httpStatus(404)
+      }
+      if isLegal {
+        return Data(
+          #"{"terms":{"current":"2026-12-25","reagree":"","announcement":{"version":"2026-12-28","effective":"2027-01-06","started":false,"change":"minor","notice":{"ko":"소식 받기와 동의 기록을 더 자세히 적었어요.","en":"notice"}}},"privacy":{"current":"2026-12-25","announcement":null},"mailReady":true,"newsletterIntro":"SENSTA의 새 소식을 받아 볼게요"}"#
+            .utf8)
+      }
+      if request.httpMethod == "POST" {
+        let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
+        for item in body["items"] as! [[String: Any]] {
+          consentRecords.insert(
+            [
+              "kind": item["kind"]!, "version": item["version"] ?? "", "wording": "",
+              "granted": item["granted"]!, "source": body["source"]!,
+              "created": 1_798_400_000_000 as Int64,
+            ], at: 0)
+        }
+      }
+      let latest = Dictionary(
+        consentRecords.map { ($0["kind"] as! String, $0) }, uniquingKeysWith: { first, _ in first })
+      return try JSONSerialization.data(withJSONObject: [
+        "success": true, "code": 0, "error": "",
+        "result": [
+          "latest": latest, "newMember": true, "loginEmail": "photo@example.com",
+          "contactEmail": "", "blocked": "",
+          "history": consentRecords.isEmpty ? NSNull() as Any : consentRecords,
+        ],
+      ])
+    }
+
     func signin(email: String, password: String) async throws -> (AccountUser, AccountTokens) {
       guard password == "test-password" else { throw NuboAPIError.httpStatus(401) }
       return (
@@ -600,7 +638,9 @@ extension ContentView {
     func requestPasswordReset(email: String) async throws {
       guard email == "photo@example.com" else { throw NuboAPIError.invalidRequest }
     }
-    func signup(email: String, password: String, name: String, invite: String) async throws
+    func signup(
+      email: String, password: String, name: String, invite: String, consent: SignupConsent?
+    ) async throws
       -> SignupResult
     {
       guard email == "new@example.com", password == "Password!1", name == "새 사진가" else {
@@ -608,9 +648,10 @@ extension ContentView {
       }
       return SignupResult(target: 42, requiresVerification: true, completed: false)
     }
-    func verifySignup(target: Int, code: String, email: String, password: String, name: String)
-      async throws -> Bool
-    {
+    func verifySignup(
+      target: Int, code: String, email: String, password: String, name: String,
+      consent: SignupConsent?
+    ) async throws -> Bool {
       target == 42 && code == "123456" && email == "new@example.com"
         && password == "Password!1" && name == "새 사진가"
     }

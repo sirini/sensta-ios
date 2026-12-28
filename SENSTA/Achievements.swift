@@ -148,7 +148,8 @@ struct AchievementCelebrationHost: View {
   let onViewAchievements: @MainActor () -> Void
 
   var body: some View {
-    if let account, let badge = account.achievements.current {
+    // 약관을 묻는 환영 창이 먼저다.
+    if let account, !account.consent.showsWelcome, let badge = account.achievements.current {
       AchievementCelebrationCard(
         badge: badge, remainingCount: account.achievements.badges.count, account: account,
         onViewAchievements: onViewAchievements

@@ -56,6 +56,7 @@ struct PhotoSearchView: View {
   @State private var option: PhotoSearchOption = .aiDescription
   @State private var request = PhotoSearchRequest(keyword: "", option: .aiDescription)
   @State private var recentTags: PhotoRecentTagsModel
+  @Environment(\.accountSession) private var account
 
   init(
     service: any PhotoFeedServing, detailService: any PhotoPostDetailServing,
@@ -75,6 +76,7 @@ struct PhotoSearchView: View {
       recentTags: recentTags, onSelectTag: selectTag
     ) {
       VStack(alignment: .leading, spacing: 10) {
+        PolicyNoticeCard(account: account).padding(.horizontal, 16)
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 8) {
             ForEach(PhotoSearchOption.allCases) { choice in

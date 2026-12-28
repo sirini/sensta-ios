@@ -100,7 +100,7 @@ struct PhotoCommentComposer: View {
         HStack(alignment: .top) {
           VStack(alignment: .leading, spacing: 4) {
             Text("\(reply.writer)님에게 답글").font(.subheadline.weight(.medium))
-            Text(reply.content).font(.caption).foregroundStyle(SenstaTheme.secondary).lineLimit(2)
+            Text(reply.preview).font(.caption).foregroundStyle(SenstaTheme.secondary).lineLimit(2)
           }
           Spacer()
           Button("답글 취소", systemImage: "xmark.circle.fill") { model.reply = nil }

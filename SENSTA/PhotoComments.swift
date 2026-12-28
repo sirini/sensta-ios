@@ -11,8 +11,12 @@ struct PhotoComment: Identifiable, Equatable, Sendable {
   var reactions = ReactionState()
   var writerID = 0
   var canReply = true
+  var stickers: [CommentSticker] = []
 
   var isReply: Bool { replyID > 0 && replyID != id }
+
+  /// 그림을 그리지 않는 곳에 쓰는 내용.
+  var preview: String { content.isEmpty ? stickers.first?.description ?? "" : content }
 }
 
 struct PhotoCommentsPage: Equatable, Sendable {
@@ -84,14 +88,15 @@ struct PhotoCommentsResponseDTO: Decodable {
     else { throw NuboAPIError.malformedResponse }
     // 익명 화면은 공개 댓글만 표시하며, 필터링 전 개수로 페이지 종료를 판단한다.
     let comments = result.comments.filter { $0.status == 0 }.map {
-      PhotoComment(
+      let (body, stickers) = CommentSticker.split($0.content)
+      return PhotoComment(
         id: $0.uid, replyID: $0.replyUid, writer: $0.writer.name,
-        content: $0.content == "(deleted)" ? "삭제된 댓글입니다." : $0.content.nuboPlainText,
+        content: $0.content == "(deleted)" ? "삭제된 댓글입니다." : body.nuboPlainText,
         submitted: Date(timeIntervalSince1970: Double($0.submitted) / 1_000),
         reactions: ReactionState(
           reactions: $0.reactions, myReaction: $0.myReaction, like: $0.like, liked: $0.liked),
         writerID: $0.writer.uid,
-        canReply: $0.uid > 0 && $0.content != "(deleted)")
+        canReply: $0.uid > 0 && $0.content != "(deleted)", stickers: stickers)
     }
     let limit = PhotoCommentsEndpoint.pageSize
     let lastPage =
@@ -247,7 +252,7 @@ final class PhotoCommentsViewModel {
     do {
       let request = try PhotoCommentManagementEndpoint.modifyRequest(
         baseURL: baseURL, boardID: boardID, postID: postID, commentID: commentID,
-        content: content)
+        content: content, stickers: comment.stickers)
       let data = try await account.sendAuthenticated(request)
       try JSONDecoder().decode(PhotoCommentManagementEndpoint.Response.self, from: data).check()
       guard identity == account.sessionIdentity else { return false }
@@ -281,6 +286,7 @@ final class PhotoCommentsViewModel {
       if keepsPlaceholder {
         updateComment(id: commentID) {
           $0.content = "삭제된 댓글입니다."
+          $0.stickers = []
           $0.canReply = false
         }
       } else {
@@ -456,10 +462,16 @@ struct PhotoCommentsSection: View {
               Text(comment.submitted, format: .dateTime.month().day())
                 .font(.caption).foregroundStyle(SenstaTheme.secondary)
             }
-            Text(comment.content)
-              .font(.body)
-              .textSelection(.enabled)
-              .fixedSize(horizontal: false, vertical: true)
+            if !comment.content.isEmpty {
+              Text(comment.content)
+                .font(.body)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(comment.stickers.enumerated()), id: \.offset) { _, sticker in
+              CommentStickerImage(sticker: sticker)
+                .accessibilityIdentifier("comment-sticker-\(comment.id)")
+            }
             if comment.canReply {
               ReactionBar(
                 state: comment.reactions, identifier: { "comment-\($0)-\(comment.id)" }

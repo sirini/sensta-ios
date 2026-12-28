@@ -100,6 +100,24 @@ private struct PasswordResetBody: Encodable {
   let email: String
 }
 
+// 가입 요청은 반드시 JSON으로 보낸다. 폼으로 보내면 서버가 오류 없이 동의한 문서의 날짜를 버린다.
+private struct SignupBody: Encodable {
+  let id: String
+  let password: String
+  let name: String
+  let invite: String
+  let consent: SignupConsent?
+}
+
+private struct VerifySignupBody: Encodable {
+  let target: Int
+  let code: String
+  let id: String
+  let password: String
+  let name: String
+  let consent: SignupConsent?
+}
+
 enum AccountEndpoint {
   static func request(baseURL: URL, path: String, method: String = "GET", token: String? = nil)
     throws -> URLRequest
@@ -138,7 +156,8 @@ enum AccountEndpoint {
   }
 
   static func signup(
-    baseURL: URL, email: String, password: String, name: String, invite: String
+    baseURL: URL, email: String, password: String, name: String, invite: String,
+    consent: SignupConsent?
   ) throws -> URLRequest {
     let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
     let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -147,15 +166,15 @@ enum AccountEndpoint {
       throw NuboAPIError.invalidRequest
     }
     var request = try request(baseURL: baseURL, path: "auth/signup", method: "POST")
-    request.httpBody = try formBody([
-      ("id", email), ("password", password), ("name", name), ("invite", invite),
-    ])
-    request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try JSONEncoder().encode(
+      SignupBody(id: email, password: password, name: name, invite: invite, consent: consent))
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     return request
   }
 
   static func verifySignup(
-    baseURL: URL, target: Int, code: String, email: String, password: String, name: String
+    baseURL: URL, target: Int, code: String, email: String, password: String, name: String,
+    consent: SignupConsent?
   ) throws -> URLRequest {
     let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
     let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -163,11 +182,10 @@ enum AccountEndpoint {
       throw NuboAPIError.invalidRequest
     }
     var request = try request(baseURL: baseURL, path: "auth/verify", method: "POST")
-    request.httpBody = try formBody([
-      ("target", String(target)), ("code", code), ("id", email),
-      ("password", password), ("name", name),
-    ])
-    request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try JSONEncoder().encode(
+      VerifySignupBody(
+        target: target, code: code, id: email, password: password, name: name, consent: consent))
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     return request
   }
 
@@ -279,10 +297,14 @@ protocol AccountServing: Sendable {
   func signin(email: String, password: String) async throws -> (AccountUser, AccountTokens)
   func signupStatus() async throws -> SignupStatus
   func requestPasswordReset(email: String) async throws
-  func signup(email: String, password: String, name: String, invite: String) async throws
+  func signup(
+    email: String, password: String, name: String, invite: String, consent: SignupConsent?
+  ) async throws
     -> SignupResult
-  func verifySignup(target: Int, code: String, email: String, password: String, name: String)
-    async throws -> Bool
+  func verifySignup(
+    target: Int, code: String, email: String, password: String, name: String,
+    consent: SignupConsent?
+  ) async throws -> Bool
   func signinWithGoogle(idToken: String) async throws -> (AccountUser, AccountTokens)
   func appleNonce() async throws -> String
   func signinWithApple(identityToken: String, nonce: String, name: String) async throws
@@ -299,12 +321,15 @@ extension AccountServing {
   }
   func signupStatus() async throws -> SignupStatus { throw NuboAPIError.configuration }
   func requestPasswordReset(email: String) async throws { throw NuboAPIError.configuration }
-  func signup(email: String, password: String, name: String, invite: String) async throws
+  func signup(
+    email: String, password: String, name: String, invite: String, consent: SignupConsent?
+  ) async throws
     -> SignupResult
   { throw NuboAPIError.configuration }
-  func verifySignup(target: Int, code: String, email: String, password: String, name: String)
-    async throws -> Bool
-  { throw NuboAPIError.configuration }
+  func verifySignup(
+    target: Int, code: String, email: String, password: String, name: String,
+    consent: SignupConsent?
+  ) async throws -> Bool { throw NuboAPIError.configuration }
   func signinWithGoogle(idToken: String) async throws -> (AccountUser, AccountTokens) {
     throw NuboAPIError.configuration
   }
@@ -358,22 +383,26 @@ struct AccountService: AccountServing {
     guard accepted else { throw NuboAPIError.malformedResponse }
   }
 
-  func signup(email: String, password: String, name: String, invite: String) async throws
+  func signup(
+    email: String, password: String, name: String, invite: String, consent: SignupConsent?
+  ) async throws
     -> SignupResult
   {
     let data = try await client.data(
       for: AccountEndpoint.signup(
-        baseURL: baseURL, email: email, password: password, name: name, invite: invite))
+        baseURL: baseURL, email: email, password: password, name: name, invite: invite,
+        consent: consent))
     return try JSONDecoder().decode(AccountEnvelope<SignupResult>.self, from: data).checked()
   }
 
-  func verifySignup(target: Int, code: String, email: String, password: String, name: String)
-    async throws -> Bool
-  {
+  func verifySignup(
+    target: Int, code: String, email: String, password: String, name: String,
+    consent: SignupConsent?
+  ) async throws -> Bool {
     let data = try await client.data(
       for: AccountEndpoint.verifySignup(
         baseURL: baseURL, target: target, code: code, email: email, password: password,
-        name: name))
+        name: name, consent: consent))
     return try JSONDecoder().decode(AccountEnvelope<Bool>.self, from: data).checked()
   }
 
@@ -498,6 +527,7 @@ final class AccountSession {
   let postReactions = PostReactions()
   let userSafety = UserSafetyCenter()
   let achievements = AchievementInbox()
+  let consent: ConsentCenter
   @ObservationIgnored weak var logoutCoordinator: (any AccountLogoutCoordinating)?
   private var identity = UUID()
   var sessionIdentity: UUID { identity }
@@ -520,7 +550,11 @@ final class AccountSession {
   }
   private var tokens: AccountTokens?
 
-  init(service: any AccountServing, store: any AccountTokenStoring, apiBaseURL: URL? = nil) {
+  init(
+    service: any AccountServing, store: any AccountTokenStoring, apiBaseURL: URL? = nil,
+    defaults: UserDefaults = .standard
+  ) {
+    consent = ConsentCenter(defaults: defaults)
     self.apiBaseURL = apiBaseURL
     self.service = service
     self.store = store
@@ -548,17 +582,21 @@ final class AccountSession {
     try await service.requestPasswordReset(email: email)
   }
 
-  func signup(email: String, password: String, name: String, invite: String) async throws
+  func signup(
+    email: String, password: String, name: String, invite: String, consent: SignupConsent?
+  ) async throws
     -> SignupResult
   {
-    try await service.signup(email: email, password: password, name: name, invite: invite)
+    try await service.signup(
+      email: email, password: password, name: name, invite: invite, consent: consent)
   }
 
-  func verifySignup(target: Int, code: String, email: String, password: String, name: String)
-    async throws -> Bool
-  {
+  func verifySignup(
+    target: Int, code: String, email: String, password: String, name: String,
+    consent: SignupConsent?
+  ) async throws -> Bool {
     try await service.verifySignup(
-      target: target, code: code, email: email, password: password, name: name)
+      target: target, code: code, email: email, password: password, name: name, consent: consent)
   }
 
   func signinWithGoogle(idToken: String) async {
@@ -765,6 +803,7 @@ final class AccountSession {
       postReactions.reset()
       userSafety.reset()
       achievements.reset()
+      consent.reset()
       needsRestoration = localClearFailed
       await logoutCoordinator?.prepareForLogout(using: self)
       if localClearFailed {
@@ -786,6 +825,7 @@ final class AccountSession {
     postReactions.reset()
     userSafety.reset()
     achievements.reset()
+    consent.reset()
     tokens = response.1
     user = response.0
     appleLinked = nil
@@ -823,6 +863,7 @@ final class AccountSession {
       postReactions.reset()
       userSafety.reset()
       achievements.reset()
+      consent.reset()
       tokens = saved
       user = loaded
       appleLinked = nil
@@ -836,6 +877,14 @@ final class AccountSession {
     } catch {
       self.error = "로그인 상태를 확인하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요."
     }
+  }
+
+  /// 로그인하지 않아도 되는 같은 서버의 조회. 토큰을 붙이지 않는다.
+  func sendPublic(_ request: URLRequest) async throws -> Data {
+    guard let baseURL = apiBaseURL, let url = request.url, url.scheme == "https",
+      url.host == baseURL.host, url.port == baseURL.port
+    else { throw NuboAPIError.invalidRequest }
+    return try await service.data(for: request)
   }
 
   func sendAuthenticated(_ request: URLRequest) async throws -> Data {
@@ -929,6 +978,7 @@ final class AccountSession {
     postReactions.reset()
     userSafety.reset()
     achievements.reset()
+    consent.reset()
     do {
       try store.clear()
       needsRestoration = false
@@ -954,6 +1004,7 @@ final class AccountSession {
       postReactions.reset()
       userSafety.reset()
       achievements.reset()
+      consent.reset()
       let oldToken = tokens?.token
       tokens = nil
       user = nil

@@ -41,6 +41,26 @@ struct PhotoUploadAndNotificationTests {
   }
 
   @Test
+  func notificationTextNamesTheSenderOnlyForMemberActionsAndFallsBackToBell() {
+    func notification(_ type: Int) -> PhotoNotification {
+      PhotoNotification(
+        id: 1, senderID: 9, senderName: "빛", senderProfileURL: nil, type: type, postID: 0,
+        isRead: false, submitted: .now)
+    }
+    #expect(notification(4).text == "빛님이 나에게 메시지를 보냈습니다")
+    #expect(notification(4).systemImage == "message")
+    #expect(notification(5).text == "빛님이 찜한 상품의 가격을 내렸습니다")
+    #expect(notification(13).text == "빛님이 관심 키워드가 들어간 글을 올렸습니다")
+    #expect(notification(14).text == "레벨이 올랐습니다")
+    #expect(notification(17).text == "올린 이모티콘의 검토가 끝났습니다")
+    #expect(notification(99).text == "새 알림이 있습니다")
+    for type in 5...18 {
+      #expect(notification(type).systemImage == "bell")
+      #expect(!notification(type).message.contains("메시지"))
+    }
+  }
+
+  @Test
   func editorConfigUsesServerBoardAndCategoryInsteadOfHardCodingThem() throws {
     let data = Data(
       #"{"success":true,"error":"","code":0,"result":{"config":{"uid":42,"useCategory":true},"categories":[{"uid":8,"name":"풍경"},{"uid":9,"name":"인물"}]}}"#
@@ -53,8 +73,7 @@ struct PhotoUploadAndNotificationTests {
 
   @Test @MainActor
   func uploadTagsBecomeRemovableChipsWithCommaSpaceAndReturnInput() throws {
-    let defaults = try #require(UserDefaults(suiteName: "photo-upload-tags-\(UUID().uuidString)"))
-    let model = PhotoUploadModel(defaults: defaults)
+    let model = PhotoUploadModel()
 
     model.updateTagDraft("풍경,DAILY #여름사진 ")
     #expect(model.tags == ["풍경", "daily", "여름사진"])
@@ -74,9 +93,7 @@ struct PhotoUploadAndNotificationTests {
 
   @Test @MainActor
   func uploadTagValidationKeepsRejectedDraftAvailableForCorrection() throws {
-    let defaults = try #require(
-      UserDefaults(suiteName: "photo-upload-invalid-tag-\(UUID().uuidString)"))
-    let model = PhotoUploadModel(defaults: defaults)
+    let model = PhotoUploadModel()
 
     model.updateTagDraft("빛 ")
     #expect(model.tags.isEmpty)
@@ -209,8 +226,7 @@ struct PhotoUploadAndNotificationTests {
 
   @Test @MainActor
   func uploadModelKeepsPerPhotoCropAndCleansReplacedRenders() async throws {
-    let defaults = try #require(UserDefaults(suiteName: "photo-upload-crop-\(UUID().uuidString)"))
-    let model = PhotoUploadModel(defaults: defaults)
+    let model = PhotoUploadModel()
     model.installEditorFixtureIfNeeded()
     let first = try #require(model.photos.first)
     let second = try #require(model.photos.last)

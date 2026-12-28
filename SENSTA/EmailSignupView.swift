@@ -27,7 +27,8 @@ enum EmailSignupValidator {
   }
 
   static func message(
-    email: String, name: String, password: String, confirmation: String, accepted: Bool
+    email: String, name: String, password: String, confirmation: String,
+    consent: ConsentAnswers
   ) -> String? {
     guard emailIsValid(email) else { return "올바른 이메일 주소를 입력해 주세요." }
     let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -36,7 +37,7 @@ enum EmailSignupValidator {
       return "비밀번호는 8자 이상이며 문자, 숫자, 특수문자를 포함하고 공백이 없어야 해요."
     }
     guard password == confirmation else { return "비밀번호가 서로 일치하지 않아요." }
-    guard accepted else { return "가입하려면 이용약관과 개인정보 처리방침에 동의해 주세요." }
+    guard consent.isComplete(asksAge: true) else { return ConsentText.requiredMissing }
     return nil
   }
 }
@@ -55,7 +56,9 @@ struct EmailSignupView: View {
   @State private var verificationCode = ""
   @State private var verificationTarget: Int?
   @State private var completed = false
-  @State private var accepted = false
+  @State private var answers = ConsentAnswers()
+  /// 화면에서 물어본 그대로를 인증 요청에도 싣는다.
+  @State private var consent: SignupConsent?
   @State private var error: String?
   @Environment(\.dismiss) private var dismiss
   @FocusState private var field: Field?
@@ -103,6 +106,7 @@ struct EmailSignupView: View {
     .navigationTitle(completed ? "가입 완료" : "회원가입")
     .navigationBarTitleDisplayMode(.inline)
     .task { await loadStatus() }
+    .task { await session.consent.loadLegal(using: session) }
     .onDisappear {
       password = ""
       confirmation = ""
@@ -160,22 +164,9 @@ struct EmailSignupView: View {
     }
 
     Section("약관") {
-      Button {
-        accepted.toggle()
-      } label: {
-        Label(
-          "이용약관과 개인정보 처리방침에 동의합니다",
-          systemImage: accepted ? "checkmark.circle.fill" : "circle")
-      }
-      .foregroundStyle(.primary)
-      .accessibilityValue(accepted ? "동의함" : "동의하지 않음")
-      .accessibilityIdentifier("signup-policy")
-      HStack {
-        Link("이용약관", destination: URL(string: "https://sensta.me/terms")!)
-        Spacer()
-        Link("개인정보 처리방침", destination: URL(string: "https://sensta.me/privacy")!)
-      }
-      .font(.subheadline)
+      ConsentFields(
+        answers: $answers, asksAge: true, newsletterIntro: session.consent.newsletterIntro,
+        baseURL: session.apiBaseURL)
     }
 
     Section {
@@ -269,7 +260,7 @@ struct EmailSignupView: View {
     guard !isBusy else { return }
     if let validationError = EmailSignupValidator.message(
       email: email, name: name, password: password, confirmation: confirmation,
-      accepted: accepted)
+      consent: answers)
     {
       error = validationError
       return
@@ -283,9 +274,11 @@ struct EmailSignupView: View {
     isBusy = true
     error = nil
     defer { isBusy = false }
+    // 인증 메일을 다시 보낼 때는 동의 항목이 보이지 않으므로 처음 고른 값을 그대로 쓴다.
+    if verificationTarget == nil { consent = session.consent.signupConsent(answers) }
     do {
       let result = try await session.signup(
-        email: email, password: password, name: name, invite: invite)
+        email: email, password: password, name: name, invite: invite, consent: consent)
       if result.completed {
         finishSignup()
       } else if result.requiresVerification, result.target > 0 {
@@ -310,7 +303,8 @@ struct EmailSignupView: View {
     defer { isBusy = false }
     do {
       let verified = try await session.verifySignup(
-        target: target, code: verificationCode, email: email, password: password, name: name)
+        target: target, code: verificationCode, email: email, password: password, name: name,
+        consent: consent)
       if verified {
         finishSignup()
       } else {

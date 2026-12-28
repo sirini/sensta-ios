@@ -13,13 +13,32 @@ struct PhotoNotification: Identifiable, Equatable, Sendable {
   let submitted: Date
   var isNews = false
 
+  /// 화면에 보여 주는 문장. 회원이 한 일이 아니면 이름을 붙이지 않는다.
+  var text: String { namesSender ? "\(senderName)님이 \(message)" : message }
+
+  private var namesSender: Bool { (0...10).contains(type) || type == 13 }
+
   var message: String {
     switch type {
     case 0: "내 게시글에 리액션을 남겼습니다"
     case 1: "내 댓글에 리액션을 남겼습니다"
     case 2: "내 게시글에 댓글을 남겼습니다"
     case 3: "내 댓글에 답글을 남겼습니다"
-    default: "나에게 메시지를 보냈습니다"
+    case 4: "나에게 메시지를 보냈습니다"
+    case 5: "찜한 상품의 가격을 내렸습니다"
+    case 6: "찜한 상품의 거래 상태를 바꿨습니다"
+    case 7: "거래 완료 확인을 요청했습니다"
+    case 8: "거래 완료를 확인했습니다"
+    case 9: "거래 후기를 남겼습니다"
+    case 10: "내 구매 정보가 끝난 것 같다고 알려 주었습니다"
+    case 11: "여러 회원이 알려 주어 내 구매 글을 종료로 바꿨습니다"
+    case 12: "내 구매 정보가 추천을 받아 포인트를 받았습니다"
+    case 13: "관심 키워드가 들어간 글을 올렸습니다"
+    case 14: "레벨이 올랐습니다"
+    case 15: "다시 보기로 한 글을 볼 시간입니다"
+    case 16: "내 글이 첫 화면에 다시 소개됐습니다"
+    case 17: "올린 이모티콘의 검토가 끝났습니다"
+    default: "새 알림이 있습니다"
     }
   }
 
@@ -29,7 +48,8 @@ struct PhotoNotification: Identifiable, Equatable, Sendable {
     case 1: "heart"
     case 2: "text.bubble"
     case 3: "arrowshape.turn.up.left"
-    default: "message"
+    case 4: "message"
+    default: "bell"
     }
   }
 }
@@ -263,6 +283,9 @@ struct PhotoNotificationsView: View {
   var body: some View {
     VStack(spacing: 0) {
       pushPermissionCallout
+      PolicyNoticeCard(account: account)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
       Group {
         if center.isLoading && center.notifications.isEmpty {
           ProgressView("알림을 불러오는 중…")
@@ -399,7 +422,7 @@ struct PhotoNotificationsView: View {
         .foregroundStyle(notification.isRead ? SenstaTheme.secondary : SenstaTheme.primary)
         .frame(width: 28)
       VStack(alignment: .leading, spacing: 4) {
-        Text("\(notification.senderName)님이 \(notification.message)")
+        Text(notification.text)
           .fontWeight(notification.isRead ? .regular : .semibold)
         Text(notification.submitted, format: .relative(presentation: .named))
           .font(.caption)

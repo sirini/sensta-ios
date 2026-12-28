@@ -765,11 +765,14 @@ final class SENSTAUITests: XCTestCase {
     app.secureTextFields["signup-password-confirmation"].tap()
     app.secureTextFields["signup-password-confirmation"].typeText("Password!1")
 
-    let policy = app.buttons["signup-policy"]
-    for _ in 0..<4 where !policy.isHittable { app.swipeUp() }
-    XCTAssertTrue(policy.isHittable)
-    policy.tap()
-    XCTAssertEqual(policy.value as? String, "동의함")
+    for identifier in ["consent-terms", "consent-age14"] {
+      let check = app.buttons[identifier]
+      for _ in 0..<4 where !check.isHittable { app.swipeUp() }
+      XCTAssertTrue(check.isHittable)
+      XCTAssertEqual(check.value as? String, "선택 안 함")
+      check.tap()
+      XCTAssertEqual(check.value as? String, "선택함")
+    }
     let submit = app.buttons["signup-submit"]
     for _ in 0..<3 where !submit.isHittable { app.swipeUp() }
     submit.tap()
@@ -802,6 +805,101 @@ final class SENSTAUITests: XCTestCase {
     app.secureTextFields["account-password"].typeText("test-password")
     app.buttons["account-signin"].tap()
     XCTAssertTrue(app.buttons["account-direct-messages"].waitForExistence(timeout: 5))
+  }
+
+  @MainActor
+  func testPolicyNoticeWelcomeConsentAndUploadQuestion() throws {
+    let app = XCUIApplication()
+    app.launchArguments = ["--ui-test-viewer", "--ui-test-consent", "--ui-test-upload-editor"]
+    app.launch()
+    let account = app.buttons["photo-feed-account"]
+    XCTAssertTrue(account.waitForExistence(timeout: 10))
+    XCTAssertFalse(app.buttons["policy-notice-acknowledge"].exists)
+    account.tap()
+    let email = app.textFields["account-email"]
+    XCTAssertTrue(email.waitForExistence(timeout: 5))
+    for _ in 0..<3 where !email.isHittable { app.swipeUp() }
+    email.tap()
+    email.typeText("photo@example.com")
+    app.secureTextFields["account-password"].tap()
+    app.secureTextFields["account-password"].typeText("test-password")
+    app.buttons["account-signin"].tap()
+
+    let later = app.buttons["welcome-consent-later"]
+    XCTAssertTrue(later.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["welcome-consent-agree"].isEnabled)
+    XCTAssertEqual(app.buttons["consent-newsletter"].value as? String, "선택 안 함")
+    let welcomeCapture = XCTAttachment(screenshot: app.screenshot())
+    welcomeCapture.name = "Welcome consent"
+    welcomeCapture.lifetime = .keepAlways
+    add(welcomeCapture)
+    later.tap()
+    XCTAssertTrue(later.waitForNonExistence(timeout: 5))
+    app.buttons["account-close"].tap()
+
+    // 미뤄도 사진을 볼 수 있고, 올릴 때 나이까지 다시 묻는다.
+    let upload = app.buttons["photo-feed-upload"]
+    XCTAssertTrue(upload.waitForExistence(timeout: 5))
+    XCTAssertFalse(later.exists)
+    upload.tap()
+    let age = app.buttons["consent-age14"]
+    for _ in 0..<5 where !age.isHittable { app.swipeUp() }
+    XCTAssertTrue(age.isHittable)
+    XCTAssertTrue(app.buttons["consent-terms"].exists)
+    XCTAssertFalse(app.buttons["photo-upload-submit"].isEnabled)
+    app.navigationBars["새 사진"].buttons["취소"].tap()
+  }
+
+  @MainActor
+  func testWelcomeConsentAgreementShowsNoticeAndHistoryWithLargeText() throws {
+    let app = XCUIApplication()
+    app.launchArguments = [
+      "--ui-test-viewer", "--ui-test-consent", "--ui-test-apple", "--ui-test-dark",
+      "--ui-test-large-text",
+    ]
+    app.launch()
+    let account = app.buttons["photo-feed-account"]
+    XCTAssertTrue(account.waitForExistence(timeout: 10))
+    account.tap()
+    let apple = app.buttons["account-apple-signin"]
+    XCTAssertTrue(apple.waitForExistence(timeout: 5))
+    for _ in 0..<5 where !apple.isHittable { app.swipeUp() }
+    apple.tap()
+    let agree = app.buttons["welcome-consent-agree"]
+    XCTAssertTrue(agree.waitForExistence(timeout: 5))
+    let largeCapture = XCTAttachment(screenshot: app.screenshot())
+    largeCapture.name = "Welcome consent dark accessibility text"
+    largeCapture.lifetime = .keepAlways
+    add(largeCapture)
+    for identifier in ["consent-terms", "consent-age14"] {
+      let check = app.buttons[identifier]
+      for _ in 0..<5 where !check.isHittable { app.swipeUp() }
+      check.tap()
+      XCTAssertEqual(check.value as? String, "선택함")
+    }
+    for _ in 0..<8 where !agree.isHittable { app.swipeUp() }
+    XCTAssertTrue(agree.isEnabled)
+    agree.tap()
+    XCTAssertTrue(agree.waitForNonExistence(timeout: 5))
+
+    // 동의한 뒤에는 예정된 변경을 카드로 알린다.
+    let acknowledge = app.buttons["policy-notice-acknowledge"]
+    XCTAssertTrue(acknowledge.waitForExistence(timeout: 5))
+    let noticeCapture = XCTAttachment(screenshot: app.screenshot())
+    noticeCapture.name = "Policy notice dark accessibility text"
+    noticeCapture.lifetime = .keepAlways
+    add(noticeCapture)
+    for _ in 0..<5 where !acknowledge.isHittable { app.swipeUp() }
+    acknowledge.tap()
+    XCTAssertTrue(acknowledge.waitForNonExistence(timeout: 5))
+    let history = app.buttons["account-consent-history"]
+    for _ in 0..<8 where !history.isHittable { app.swipeUp() }
+    history.tap()
+    XCTAssertTrue(app.navigationBars["내 동의 기록"].waitForExistence(timeout: 5))
+    let historyCapture = XCTAttachment(screenshot: app.screenshot())
+    historyCapture.name = "Consent history"
+    historyCapture.lifetime = .keepAlways
+    add(historyCapture)
   }
 
   @MainActor

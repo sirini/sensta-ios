@@ -142,7 +142,7 @@ enum ArticleParser {
     return url
   }
 
-  private static func attribute(_ name: String, in attributes: String) -> String? {
+  static func attribute(_ name: String, in attributes: String) -> String? {
     let pattern = expression(#"\b\#(name)\s*=\s*["']([^"']+)["']"#)
     let source = attributes as NSString
     let range = NSRange(location: 0, length: source.length)

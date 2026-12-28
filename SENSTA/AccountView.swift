@@ -31,6 +31,7 @@ struct AccountView: View {
   var body: some View {
     NavigationStack {
       Form {
+        if session.user != nil { policyNoticeSection }
         if let user = session.user {
           Section {
             HStack(spacing: 14) {
@@ -84,6 +85,8 @@ struct AccountView: View {
                 .accessibilityIdentifier("account-apple-retry")
             }
           }.listRowBackground(rowBackground)
+          AccountConsentSection(account: session) { detent = .large }
+            .listRowBackground(rowBackground)
           Section {
             Button("로그아웃", role: .destructive) { confirmLogout = true }
               .disabled(session.isBusy).accessibilityIdentifier("account-logout")
@@ -194,6 +197,8 @@ struct AccountView: View {
           .disabled(session.isBusy)
           .listRowBackground(rowBackground)
         }
+        // 비회원에게는 로그인 단추를 밀어내지 않도록 맨 아래에 둔다.
+        if session.user == nil { policyNoticeSection }
         if session.isBusy {
           Section { ProgressView("로그인 정보를 확인하는 중…") }.listRowBackground(rowBackground)
         }
@@ -226,11 +231,13 @@ struct AccountView: View {
       }
       .onDisappear { password = "" }
       .task(id: session.sessionIdentity) { await prepareAppleAuthorization() }
+      .task(id: session.sessionIdentity) { await session.consent.load(using: session) }
     }
     .achievementCelebration(account: session) {
       detent = .large
       showAchievementProfile = true
     }
+    .consentPrompts(account: session)
     .presentationDetents(
       dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large], selection: $detent
     )
@@ -246,10 +253,21 @@ struct AccountView: View {
     .onChange(of: session.achievements.current?.key) { _, key in
       if key != nil { detent = .large }
     }
+    .onChange(of: session.consent.showsWelcome, initial: true) { _, shows in
+      if shows { detent = .large }
+    }
     .onChange(of: dynamicTypeSize, initial: true) { _, size in
       if size.isAccessibilitySize { detent = .large }
     }
     .senstaScreenStyle()
+  }
+
+  @ViewBuilder private var policyNoticeSection: some View {
+    if session.consent.policyNotice(for: session) != nil {
+      Section { PolicyNoticeCard(account: session) }
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+    }
   }
 
   private var rowBackground: Color {

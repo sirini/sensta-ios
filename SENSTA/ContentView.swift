@@ -241,6 +241,7 @@ struct ContentView: View {
     .achievementCelebration(account: showAccount || showUpload ? nil : account) {
       showAchievementProfile = true
     }
+    .consentPrompts(account: showAccount || showUpload ? nil : account)
     .task {
       await model.loadIfNeeded()
     }
@@ -252,11 +253,14 @@ struct ContentView: View {
         if let account {
           await model.replaceService(
             AccountPhotoFeedService(fallback: feedService, account: account))
+          await account.consent.loadLegal(using: account)
         }
         return
       }
       await model.replaceService(AccountPhotoFeedService(fallback: feedService, account: account))
       await notificationCenter.load(using: account)
+      // 환영 창이 업적 축하창보다 먼저 뜨도록 동의 상태를 먼저 읽는다.
+      await account.consent.load(using: account)
       await account.achievements.check(using: account)
       openRemoteNotificationIfPossible()
     }
@@ -267,8 +271,10 @@ struct ContentView: View {
       Task { await model.refresh() }
     }
     .onChange(of: scenePhase) { _, phase in
-      guard phase == .active, let account, account.user != nil else { return }
+      guard phase == .active, let account else { return }
       Task {
+        await account.consent.load(using: account)
+        guard account.user != nil else { return }
         await pushNotifications.synchronize(with: account)
         await notificationCenter.load(using: account, force: true)
         await account.achievements.check(using: account)

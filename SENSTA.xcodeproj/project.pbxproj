@@ -10,7 +10,12 @@
 		R10000000000000000000005 /* Hahmlet-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000005 /* Hahmlet-Medium.ttf */; };
 		R10000000000000000000006 /* Hahmlet-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000006 /* Hahmlet-LICENSE.txt */; };
 		R10000000000000000000004 /* NewsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000004 /* NewsTests.swift */; };
+		R10000000000000000000011 /* CommentStickerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000011 /* CommentStickerTests.swift */; };
+		R10000000000000000000010 /* ConsentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000010 /* ConsentTests.swift */; };
 		R10000000000000000000003 /* News.swift in Sources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000003 /* News.swift */; };
+		R10000000000000000000009 /* CommentSticker.swift in Sources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000009 /* CommentSticker.swift */; };
+		R10000000000000000000008 /* ConsentViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000008 /* ConsentViews.swift */; };
+		R10000000000000000000007 /* Consent.swift in Sources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000007 /* Consent.swift */; };
 		R10000000000000000000002 /* Article.swift in Sources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000002 /* Article.swift */; };
 		R10000000000000000000001 /* ReactionBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = R20000000000000000000001 /* ReactionBar.swift */; };
 		A10000000000000000000001 /* SENSTAApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* SENSTAApp.swift */; };
@@ -96,7 +101,12 @@
 		R20000000000000000000005 /* Hahmlet-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Hahmlet-Medium.ttf"; sourceTree = "<group>"; };
 		R20000000000000000000006 /* Hahmlet-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Hahmlet-LICENSE.txt"; sourceTree = "<group>"; };
 		R20000000000000000000004 /* NewsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NewsTests.swift"; sourceTree = "<group>"; };
+		R20000000000000000000011 /* CommentStickerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CommentStickerTests.swift"; sourceTree = "<group>"; };
+		R20000000000000000000010 /* ConsentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConsentTests.swift"; sourceTree = "<group>"; };
 		R20000000000000000000003 /* News.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "News.swift"; sourceTree = "<group>"; };
+		R20000000000000000000009 /* CommentSticker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CommentSticker.swift"; sourceTree = "<group>"; };
+		R20000000000000000000008 /* ConsentViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConsentViews.swift"; sourceTree = "<group>"; };
+		R20000000000000000000007 /* Consent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Consent.swift"; sourceTree = "<group>"; };
 		R20000000000000000000002 /* Article.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Article.swift"; sourceTree = "<group>"; };
 		R20000000000000000000001 /* ReactionBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReactionBar.swift"; sourceTree = "<group>"; };
 		A20000000000000000000001 /* SENSTA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SENSTA.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -243,6 +253,9 @@
 				N20000000000000000000001 /* AccountDeletionView.swift */,
 				O20000000000000000000001 /* SenstaTheme.swift */,
 				R20000000000000000000003 /* News.swift */,
+				R20000000000000000000009 /* CommentSticker.swift */,
+				R20000000000000000000008 /* ConsentViews.swift */,
+				R20000000000000000000007 /* Consent.swift */,
 				R20000000000000000000002 /* Article.swift */,
 				R20000000000000000000001 /* ReactionBar.swift */,
 				A2000000000000000000001C /* PhotoImagePipeline.swift */,
@@ -277,6 +290,8 @@
 				M20000000000000000000002 /* PhotoPostManagementTests.swift */,
 				O20000000000000000000002 /* SenstaThemeTests.swift */,
 				R20000000000000000000004 /* NewsTests.swift */,
+				R20000000000000000000011 /* CommentStickerTests.swift */,
+				R20000000000000000000010 /* ConsentTests.swift */,
 				A50000000000000000000007 /* Fixtures */,
 			);
 			path = SENSTATests;
@@ -531,6 +546,9 @@
 				N10000000000000000000001 /* AccountDeletionView.swift in Sources */,
 				O10000000000000000000001 /* SenstaTheme.swift in Sources */,
 				R10000000000000000000003 /* News.swift in Sources */,
+				R10000000000000000000009 /* CommentSticker.swift in Sources */,
+				R10000000000000000000008 /* ConsentViews.swift in Sources */,
+				R10000000000000000000007 /* Consent.swift in Sources */,
 				R10000000000000000000002 /* Article.swift in Sources */,
 				R10000000000000000000001 /* ReactionBar.swift in Sources */,
 				A10000000000000000000014 /* PhotoImagePipeline.swift in Sources */,
@@ -558,6 +576,8 @@
 				M10000000000000000000002 /* PhotoPostManagementTests.swift in Sources */,
 				O10000000000000000000002 /* SenstaThemeTests.swift in Sources */,
 				R10000000000000000000004 /* NewsTests.swift in Sources */,
+				R10000000000000000000011 /* CommentStickerTests.swift in Sources */,
+				R10000000000000000000010 /* ConsentTests.swift in Sources */,
 				A10000000000000000000012 /* PhotoPostDetailViewModelTests.swift in Sources */,
 				A10000000000000000000015 /* PhotoImagePipelineTests.swift in Sources */,
 			);
@@ -673,7 +693,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SENSTA/SENSTA.entitlements;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SENSTA/Info.plist;
@@ -681,7 +701,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -698,14 +718,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = SENSTA/SENSTA.entitlements;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SENSTA/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;

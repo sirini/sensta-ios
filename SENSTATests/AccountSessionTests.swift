@@ -194,28 +194,52 @@ struct AccountContractTests {
     #expect(form == "id=photo%2Bios%40example.com&password=%20%EB%B9%84%EB%B0%80%20%2B%26%25%3D%20")
   }
 
-  @Test func signupAndVerificationUseTheExistingAndroidFormContract() throws {
+  @Test func signupAndVerificationSendConsentAsJSON() throws {
     let baseURL = URL(string: "https://example.com/goapi/")!
+    func body(_ request: URLRequest) throws -> [String: Any] {
+      #expect(request.httpMethod == "POST")
+      #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+      #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+      #expect(request.httpShouldHandleCookies == false)
+      return try #require(
+        JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
+    }
+
     let signup = try AccountEndpoint.signup(
-      baseURL: baseURL, email: " photo+ios@example.com ", password: "Password!+1",
-      name: " 사진가 ", invite: " invite+code ")
+      baseURL: baseURL, email: " photo+ios@example.com ", password: " Password!+1",
+      name: " 사진가 ", invite: " invite+code ",
+      consent: SignupConsent(
+        termsVersion: "2026-12-25", privacyVersion: "2026-12-24", age14: true, newsletter: nil))
     #expect(signup.url?.path == "/goapi/auth/signup")
-    #expect(signup.httpMethod == "POST")
-    #expect(signup.value(forHTTPHeaderField: "Authorization") == nil)
-    #expect(signup.httpShouldHandleCookies == false)
-    #expect(
-      String(decoding: signup.httpBody!, as: UTF8.self)
-        == "id=photo%2Bios%40example.com&password=Password%21%2B1&name=%EC%82%AC%EC%A7%84%EA%B0%80&invite=invite%2Bcode"
-    )
+    let signupBody = try body(signup)
+    #expect(Set(signupBody.keys) == ["id", "password", "name", "invite", "consent"])
+    #expect(signupBody["id"] as? String == "photo+ios@example.com")
+    #expect(signupBody["password"] as? String == " Password!+1")
+    #expect(signupBody["name"] as? String == "사진가")
+    #expect(signupBody["invite"] as? String == "invite+code")
+    let unasked = try #require(signupBody["consent"] as? [String: Any])
+    #expect(Set(unasked.keys) == ["termsVersion", "privacyVersion", "age14"])
+    #expect(unasked["termsVersion"] as? String == "2026-12-25")
+    #expect(unasked["privacyVersion"] as? String == "2026-12-24")
+    #expect(unasked["age14"] as? Bool == true)
 
     let verify = try AccountEndpoint.verifySignup(
       baseURL: baseURL, target: 42, code: "123456", email: "photo+ios@example.com",
-      password: "Password!+1", name: "사진가")
+      password: "Password!+1", name: "사진가",
+      consent: SignupConsent(
+        termsVersion: "2026-12-25", privacyVersion: "2026-12-25", age14: true, newsletter: false))
     #expect(verify.url?.path == "/goapi/auth/verify")
-    #expect(
-      String(decoding: verify.httpBody!, as: UTF8.self)
-        == "target=42&code=123456&id=photo%2Bios%40example.com&password=Password%21%2B1&name=%EC%82%AC%EC%A7%84%EA%B0%80"
-    )
+    let verifyBody = try body(verify)
+    #expect(Set(verifyBody.keys) == ["target", "code", "id", "password", "name", "consent"])
+    #expect(verifyBody["target"] as? Int == 42)
+    #expect(verifyBody["code"] as? String == "123456")
+    #expect((verifyBody["consent"] as? [String: Any])?["newsletter"] as? Bool == false)
+
+    // 약관 정보를 읽지 못했으면 동의 없이 가입하고 다음 로그인 때 묻는다.
+    let withoutConsent = try AccountEndpoint.signup(
+      baseURL: baseURL, email: "a@example.com", password: "Password!1", name: "사진가", invite: "",
+      consent: nil)
+    #expect(try body(withoutConsent)["consent"] == nil)
   }
 
   @Test func accountDeletionContractsRequireExactConfirmationAndFreshAppleAuthorization() throws {
@@ -292,10 +316,14 @@ struct AccountContractTests {
     #expect(!EmailSignupValidator.passwordIsValid("password!"))
     #expect(!EmailSignupValidator.passwordIsValid("Password1"))
     #expect(!EmailSignupValidator.passwordIsValid("Pass word!1"))
-    #expect(
+    func message(_ consent: ConsentAnswers) -> String? {
       EmailSignupValidator.message(
         email: "photo@example.com", name: "사진가", password: "Password!1",
-        confirmation: "Password!1", accepted: true) == nil)
+        confirmation: "Password!1", consent: consent)
+    }
+    #expect(message(ConsentAnswers(terms: true, age14: true)) == nil)
+    #expect(message(ConsentAnswers(terms: true)) == ConsentText.requiredMissing)
+    #expect(message(ConsentAnswers(age14: true, newsletter: true)) == ConsentText.requiredMissing)
   }
 
   @Test func refreshUsesAndroidJSONContractAndNoCookies() throws {

@@ -262,8 +262,6 @@ final class PhotoUploadModel {
   static let maximumPhotoCount = 9
   static let maximumUploadBytes = 100 * 1_024 * 1_024
   static let maximumTagLength = 30
-  static let policyVersion = "2026-08-21"
-  static let policyPreferenceKey = "sensta.community-policy.accepted-version"
 
   var title = ""
   var content = ""
@@ -277,13 +275,7 @@ final class PhotoUploadModel {
   private(set) var isPreparing = false
   private(set) var isUploading = false
   private(set) var error: String?
-  private(set) var isPolicyAccepted: Bool
   private var preparationIdentity = UUID()
-
-  init(defaults: UserDefaults = .standard) {
-    isPolicyAccepted =
-      defaults.string(forKey: Self.policyPreferenceKey) == Self.policyVersion
-  }
 
   var totalBytes: Int { photos.reduce(0) { $0 + $1.byteCount } }
 
@@ -293,20 +285,11 @@ final class PhotoUploadModel {
       && totalBytes <= Self.maximumUploadBytes
       && title.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2
       && content.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2
-      && isPolicyAccepted && uploadTags != nil
+      && uploadTags != nil
   }
 
   var sizeDescription: String {
     ByteCountFormatter.string(fromByteCount: Int64(totalBytes), countStyle: .file)
-  }
-
-  func setPolicyAccepted(_ accepted: Bool, defaults: UserDefaults = .standard) {
-    isPolicyAccepted = accepted
-    if accepted {
-      defaults.set(Self.policyVersion, forKey: Self.policyPreferenceKey)
-    } else {
-      defaults.removeObject(forKey: Self.policyPreferenceKey)
-    }
   }
 
   func updateTagDraft(_ value: String) {
@@ -620,6 +603,7 @@ struct PhotoUploadView: View {
   @State private var preparationTask: Task<Void, Never>?
   @State private var tagSuggestionTask: Task<Void, Never>?
   @State private var editingPhoto: PreparedUploadPhoto?
+  @State private var consentAnswers = ConsentAnswers()
 
   var body: some View {
     NavigationStack {
@@ -627,7 +611,7 @@ struct PhotoUploadView: View {
         VStack(alignment: .leading, spacing: 24) {
           photoSection
           inputSection
-          policySection
+          consentSection
           if let error = model.error {
             Label(error, systemImage: "exclamationmark.triangle")
               .font(.footnote)
@@ -635,9 +619,7 @@ struct PhotoUploadView: View {
               .accessibilityIdentifier("photo-upload-error")
           }
           Button {
-            Task {
-              if await model.upload(using: account) { onUploaded() }
-            }
+            Task { await submit() }
           } label: {
             HStack {
               if model.isUploading { ProgressView().tint(SenstaTheme.onPrimary) }
@@ -648,7 +630,7 @@ struct PhotoUploadView: View {
             .frame(maxWidth: .infinity, minHeight: 50)
           }
           .buttonStyle(.senstaProminent)
-          .disabled(!model.canUpload)
+          .disabled(!model.canUpload || !hasRequiredConsent || account.consent.isSaving)
           .accessibilityIdentifier("photo-upload-submit")
         }
         .padding(20)
@@ -663,6 +645,7 @@ struct PhotoUploadView: View {
       .senstaScreenStyle()
     }
     .interactiveDismissDisabled(model.isUploading)
+    .task { await account.consent.load(using: account) }
     .task {
       await model.loadConfig(using: account)
       #if DEBUG
@@ -902,26 +885,34 @@ struct PhotoUploadView: View {
     }
   }
 
-  private var policySection: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Toggle(
-        isOn: Binding(
-          get: { model.isPolicyAccepted },
-          set: { model.setPolicyAccepted($0) })
-      ) {
-        Text("커뮤니티 운영 원칙에 동의합니다")
+  @ViewBuilder private var consentSection: some View {
+    if account.consent.uploadNeedsConsent {
+      VStack(alignment: .leading, spacing: 8) {
+        Text(
+          account.consent.state?.agreedTerms.isEmpty == false
+            ? "약관이 바뀌었어요. 바뀐 약관에 동의해 주세요."
+            : "사진을 올리기 전에 한 번만 확인할게요. 게시물 운영 원칙은 이용약관에 있어요."
+        )
+        .font(.subheadline)
+        .fixedSize(horizontal: false, vertical: true)
+        ConsentFields(
+          answers: $consentAnswers, asksAge: account.consent.asksAge,
+          newsletterIntro: account.consent.newsletterQuestion, baseURL: account.apiBaseURL)
       }
-      .accessibilityIdentifier("photo-upload-policy")
-      HStack(spacing: 14) {
-        if let baseURL = account.apiBaseURL,
-          let terms = URL(string: "/terms", relativeTo: baseURL),
-          let privacy = URL(string: "/privacy", relativeTo: baseURL)
-        {
-          Link("이용약관", destination: terms)
-          Link("개인정보처리방침", destination: privacy)
-        }
-      }
-      .font(.caption)
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("photo-upload-consent")
     }
+  }
+
+  private var hasRequiredConsent: Bool {
+    !account.consent.uploadNeedsConsent
+      || consentAnswers.isComplete(asksAge: account.consent.asksAge)
+  }
+
+  private func submit() async {
+    if account.consent.uploadNeedsConsent {
+      await account.consent.agreeToUpload(consentAnswers, using: account)
+    }
+    if await model.upload(using: account) { onUploaded() }
   }
 }

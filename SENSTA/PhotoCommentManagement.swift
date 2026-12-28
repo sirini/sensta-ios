@@ -12,7 +12,8 @@ enum PhotoCommentManagementEndpoint {
   }
 
   static func modifyRequest(
-    baseURL: URL, boardID: Int, postID: Int, commentID: Int, content: String
+    baseURL: URL, boardID: Int, postID: Int, commentID: Int, content: String,
+    stickers: [CommentSticker] = []
   ) throws -> URLRequest {
     let content = content.trimmingCharacters(in: .whitespacesAndNewlines)
     guard boardID > 0, postID > 0, commentID > 0, content.utf16.count >= 2 else {
@@ -30,7 +31,9 @@ enum PhotoCommentManagementEndpoint {
     request.httpBody = try JSONEncoder().encode(
       Body(
         boardUid: boardID, postUid: postID, modifyTargetUid: commentID,
-        content: content.nuboSafeCommentHTML))
+        // 서버는 원래 댓글에 있던 이모티콘 태그만 받으므로 그대로 다시 붙인다.
+        content: content.nuboSafeCommentHTML
+          + stickers.map { "<p>\($0.html)</p>" }.joined()))
     return request
   }
 

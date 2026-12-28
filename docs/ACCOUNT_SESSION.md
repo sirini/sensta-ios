@@ -25,8 +25,8 @@ Apple ID가 연결된 계정은 새 Apple 인증을 한 번 더 거쳐 해당 �
 | --- | --- | --- |
 | 로그인 | `POST /auth/signin`, form `id`, `password` | `uid`, `name`, `id`, `blocked`, `token`, `refresh` |
 | 가입 정책 | `GET /auth/signup/status` | `verified_email`, `invite_only`, `disabled`와 메일·OAuth 가능 여부 |
-| 이메일 가입 | `POST /auth/signup`, form `id`, `password`, `name`, `invite` | 즉시 완료 또는 인증 대상 UID 반환 |
-| 가입 인증 | `POST /auth/verify`, form `target`, `code`, `id`, `password`, `name` | 6자리 이메일 코드 소비 후 계정 생성 |
+| 이메일 가입 | `POST /auth/signup`, JSON `id`, `password`, `name`, `invite`, `consent`(선택) | 즉시 완료 또는 인증 대상 UID 반환 |
+| 가입 인증 | `POST /auth/verify`, JSON `target`(숫자), `code`, `id`, `password`, `name`, `consent`(선택) | 6자리 이메일 코드 소비 후 계정 생성 |
 | 비밀번호 재설정 | `POST /auth/reset-password`, JSON `email` | 계정 존재 여부와 무관한 성공 응답, 10분짜리 1회용 웹 변경 링크 |
 | 내 작품 스튜디오 | `GET /board/my/studio?id=photo&page&limit&sort`, Bearer access token | JWT 본인의 공개·비공개 작품, 집계와 정렬·페이지 정보 |
 | Google 로그인 | `POST /auth/android/google`, form `id_token` | Android와 같은 Web client audience를 검증하고 같은 token 쌍 반환 |
