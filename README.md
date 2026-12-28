@@ -61,6 +61,7 @@ source ./scripts/xcode-release-env.sh
 ## 문서
 
 - [프로젝트 상태](docs/PROJECT_STATUS.md)
+- [다음 버전 이어하기](docs/HANDOFF.md)
 - [개발 환경](docs/DEVELOPMENT_SETUP.md)
 - [사전 준비 체크리스트](docs/PREPARATION_CHECKLIST.md)
 - [최종 실기기 통합 QA](docs/FINAL_DEVICE_QA.md)
