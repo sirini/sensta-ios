@@ -756,9 +756,12 @@ final class SENSTAUITests: XCTestCase {
     let email = app.textFields["signup-email"]
     XCTAssertTrue(email.waitForExistence(timeout: 5))
     email.tap()
-    email.typeText("new@example.com")
+    // 실기기에서는 "나의 이메일 가리기" 제안이 이름 칸을 덮으므로 키보드의 다음 키로 넘어간다.
+    email.typeText("new@example.com\n")
     let name = app.textFields["signup-name"]
-    name.tap()
+    let nameFocused = expectation(
+      for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: name)
+    wait(for: [nameFocused], timeout: 5)
     name.typeText("새 사진가")
     app.secureTextFields["signup-password"].tap()
     app.secureTextFields["signup-password"].typeText("Password!1")

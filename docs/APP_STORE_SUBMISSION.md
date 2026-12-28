@@ -1,13 +1,13 @@
 # SENSTA App Store 제출 가이드
 
-기준일은 2026년 12월 24일이다. Apple 요구 사항은 바뀔 수 있으므로 실제 제출 직전에 연결된 공식 문서를
+기준일은 2026년 12월 29일이다. Apple 요구 사항은 바뀔 수 있으므로 실제 제출 직전에 연결된 공식 문서를
 다시 확인한다.
 
 ## 현재 제출 대상
 
 - App Store Connect 앱: `SENSTA`, Apple ID `6808687447`, SKU `sensta-ios`
 - bundle ID: `me.sensta.ios`
-- 출시 중: `1.0 (2)` (2026-09-14) / 심사 중: `1.1 (3)` (2026-12-25 제출)
+- 이전 버전: `1.0 (2)` (2026-09-14 출시), `1.1 (3)` (2026-12-25 제출, 심사 승인) / 준비 중: `1.2 (4)`
 - 지원 범위: iOS 17 이상, iPhone 전용
 - 가격·지역: 무료, 대한민국
 - 카테고리: 사진 및 비디오 / 소셜 네트워킹
@@ -22,27 +22,39 @@
 빌드 1은 지원되지 않는 도구 조합 때문에 `ITMS-90111`로 거절됐고, 빌드 2는 Guideline 2.1 추가 정보 회신 뒤
 출시됐다. 회신 내용은 [추가 자료 대응](APP_REVIEW_RESPONSE_2026-09-12.md)에 있다.
 
-## 1.1 업데이트 제출 순서
+## 1.2 업데이트 제출 순서
 
-앱 등록·계약·세금·개인정보 답변은 1.0에서 끝났으므로 업데이트에서는 아래만 한다.
+설명·키워드·스크린샷·연령 등급은 1.1의 값을 그대로 이어받는다. 새로 입력하는 것은 아래뿐이다.
 
-1. [최종 실기기 QA](FINAL_DEVICE_QA.md)를 마친다.
-2. 아래 "제출 빌드 만들기"로 아카이브하고 Xcode Organizer에서 Validate 후 Upload한다.
-3. App Store Connect > 앱 > SENSTA에서 iOS 앱 옆 **+** 를 눌러 버전 `1.1`을 만든다.
-4. "이 버전의 새로운 기능"에 아래 문구를 넣고, 설명과 스크린샷을 새 화면으로 바꾼다.
-5. 처리가 끝난 빌드 `3`을 선택하고 심사용 계정과 메모가 유효한지 확인한다.
-6. 출시 방식을 고르고 **심사에 추가 > 심사에 제출**한다.
+1. [최종 실기기 QA](FINAL_DEVICE_QA.md)와 [프로젝트 상태](PROJECT_STATUS.md) 1.2 절의 남은 확인을 마친다.
+2. Xcode Organizer에서 `SENSTA 1.2 (4)`를 Validate한 뒤 Upload한다.
+3. App Store Connect > 앱 > SENSTA에서 iOS 앱 옆 **+** 를 눌러 버전 `1.2`를 만든다.
+4. "이 버전의 새로운 기능"에 아래 문구를 넣는다.
+5. 처리가 끝난 빌드 `4`를 선택한다.
+6. 앱 심사 정보의 계정으로 로그인되는지 확인하고 메모 끝에 아래 문장을 더한다.
+7. 앱 개인정보의 이메일 주소에 **개발자의 광고 또는 마케팅**을 더하고 게시한다. 추적은 `아니요` 그대로 둔다.
+8. 출시 방식을 고르고 **심사에 추가 > 심사에 제출**한다.
 
 ### 이 버전의 새로운 기능
 
 ```text
-사진을 더 크게, 마음은 더 다양하게 나눠 보세요.
+더 분명하게 알리고, 빠짐없이 보여 드려요.
 
-• 좋아요를 포함한 20가지 리액션을 사진과 소식, 댓글에 남기기
-• 카메라와 사진, IT 소식을 앱에서 바로 읽는 소식 추가
-• 사진을 두 번 눌러 빠르게 좋아요
-• 사진을 자르지 않고 원래 비율로 감상
-• sensta.me와 어울리는 차분한 전시장 분위기로 디자인 개편
+• 댓글에 남긴 이모티콘을 그림으로 표시
+• 알림 내용을 종류에 맞게 정확히 안내
+• 약관이 바뀌면 앱에서 미리 안내
+• 내 계정에서 동의한 기록 확인
+```
+
+### 심사 메모에 더할 문장
+
+```text
+What's new in 1.2
+- First-time members who sign in with Apple or Google see a one-time screen to agree to the Terms and
+  confirm they are 14 or older. "나중에" (Later) dismisses it; browsing is never blocked, and the app asks
+  again only before a photo upload.
+- The app does not require another email address from Sign in with Apple users, including Hide My Email.
+- Newsletter opt-in is optional and off by default. It is currently disabled on the server, so it is not shown.
 ```
 
 ## 빌드 2 검증 결과 (2026-09-11)
@@ -58,7 +70,7 @@
 ## Apple의 현재 기술 기준
 
 - 2026년 4월 28일부터 App Store Connect 업로드는 Xcode 26 이상과 iOS 26 SDK 이상으로 빌드해야 한다.
-- Apple은 2026-12-14부터 정식 Xcode 27.3 (`27C47`)과 iOS 27.3 SDK로 만든 앱의 제출을 허용한다. 1.1은 이 도구를 쓴다.
+- Apple은 2026-12-14부터 정식 Xcode 27.3 (`27C47`)과 iOS 27.3 SDK로 만든 앱의 제출을 허용한다. 1.1부터 이 도구를 쓴다.
 - 실패한 빌드 1은 Xcode 26.6(`17F113`), iOS 26.5 SDK(`23F81a`), macOS 27 beta 8
   (`26A5425a`) 조합이었다. Xcode 26.6의 공식 지원 호스트는 macOS 26.x까지이므로 이 조합은 피한다.
 - 제품 소유자의 업데이트·재시작 후 실제 호스트는 macOS `27.0 (26A428)`로 확인됐다. 업데이트 전
@@ -101,20 +113,20 @@ xcodebuild \
   -scheme SENSTA \
   -configuration Release \
   -destination 'generic/platform=iOS' \
-  -archivePath build/SENSTA-1.1-3.xcarchive \
+  -archivePath build/SENSTA-1.2-4.xcarchive \
   -allowProvisioningUpdates \
   archive
 
 xcodebuild \
   -exportArchive \
-  -archivePath build/SENSTA-1.1-3.xcarchive \
-  -exportPath build/AppStoreExport-3 \
+  -archivePath build/SENSTA-1.2-4.xcarchive \
+  -exportPath build/AppStoreExport-4 \
   -exportOptionsPlist Config/ExportOptions-AppStore.plist \
   -allowProvisioningUpdates
 ```
 
 마지막 명령은 서버로 업로드하지 않고 App Store 배포 서명과 IPA 생성을 로컬에서 검증한다. 아카이브 뒤
-Xcode의 Window > Organizer에서 `SENSTA 1.1 (3)`를 선택해 Validate App을 먼저 실행하고, 오류가 없을 때
+Xcode의 Window > Organizer에서 `SENSTA 1.2 (4)`를 선택해 Validate App을 먼저 실행하고, 오류가 없을 때
 Distribute App > App Store Connect > Upload로 전송한다. 같은 버전에서 다시 업로드해야 하면
 `CURRENT_PROJECT_VERSION`을 아직 사용하지 않은 번호로 올린다.
 
@@ -165,7 +177,7 @@ Apple이 받는 최고 해상도 세트이며 더 작은 iPhone 규격에 재사
 
 스크린샷에는 테스트용 개인정보, 이메일, 푸시 토큰이나 운영자 전용 정보가 보이지 않아야 한다.
 
-1.1용 새 화면 5장은 `build/AppStoreScreenshots/upload-6.9-inch/`에 있다. 6.9형(대형 디스플레이) 칸에 올린다.
+1.1에서 올렸고 1.2에도 이어 쓰는 화면 5장은 `build/AppStoreScreenshots/upload-6.9-inch/`에 있다. 6.9형(대형 디스플레이) 칸에 올린다.
 "파일 크기가 유효하지 않습니다"는 용량이 아니라 픽셀 크기가 그 칸과 다르다는 뜻이다. 기기에서 찍은 PNG는 알파 채널을
 제거해야 한다. 1.0에서 쓴 5장은 `build/AppStoreScreenshots/6.9-inch/`에 생성했다. 모두 실제 공개 운영 데이터,
 1320×2868, alpha 없는 PNG이며 시각 확인도 마쳤다.
