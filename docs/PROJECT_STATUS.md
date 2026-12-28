@@ -38,7 +38,7 @@
   실패했다. iOS의 "나의 이메일 가리기" 제안이 이름 칸을 덮어서였고, 테스트가 키보드의 다음 키를 쓰게 고친 뒤 통과했다.
   UI 테스트는 가짜 서버를 쓰므로 운영 가입과 실제 푸시는 아래 확인이 필요하다.
 - 제출 빌드: 커밋 `ba30450`에서 `build/SENSTA-1.2-4.xcarchive`를 만들고 App Store export까지 성공했다. 배포 서명, production APNs,
-  Apple 로그인, `get-task-allow=false`를 확인했다. App Store Connect에는 아직 올리지 않았다.
+  Apple 로그인, `get-task-allow=false`를 확인했다. 2026-12-29 01:17 KST App Store Connect 업로드에 성공했다.
 - 남은 확인. 운영에 남긴 동의 기록은 고치거나 지울 수 없으므로 테스트 계정을 쓴다.
   - [x] `1.1 (3)`의 심사 통과와 승인.
   - [x] 웹의 `/api/legal/versions` 배포. 2026-12-29에 200과 JSON 응답을 확인했다.

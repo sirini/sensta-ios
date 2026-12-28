@@ -27,7 +27,7 @@
 설명·키워드·스크린샷·연령 등급은 1.1의 값을 그대로 이어받는다. 새로 입력하는 것은 아래뿐이다.
 
 1. [최종 실기기 QA](FINAL_DEVICE_QA.md)와 [프로젝트 상태](PROJECT_STATUS.md) 1.2 절의 남은 확인을 마친다.
-2. Xcode Organizer에서 `SENSTA 1.2 (4)`를 Validate한 뒤 Upload한다.
+2. 빌드 `1.2 (4)`를 업로드한다. 2026-12-29에 마쳤다.
 3. App Store Connect > 앱 > SENSTA에서 iOS 앱 옆 **+** 를 눌러 버전 `1.2`를 만든다.
 4. "이 버전의 새로운 기능"에 아래 문구를 넣는다.
 5. 처리가 끝난 빌드 `4`를 선택한다.
@@ -125,9 +125,19 @@ xcodebuild \
   -allowProvisioningUpdates
 ```
 
-마지막 명령은 서버로 업로드하지 않고 App Store 배포 서명과 IPA 생성을 로컬에서 검증한다. 아카이브 뒤
-Xcode의 Window > Organizer에서 `SENSTA 1.2 (4)`를 선택해 Validate App을 먼저 실행하고, 오류가 없을 때
-Distribute App > App Store Connect > Upload로 전송한다. 같은 버전에서 다시 업로드해야 하면
+마지막 명령은 서버로 업로드하지 않고 App Store 배포 서명과 IPA 생성을 로컬에서 검증한다. 통과하면 같은 아카이브를
+아래 명령으로 App Store Connect에 올린다. 업로드만으로는 심사에 제출되거나 공개되지 않는다.
+
+```bash
+xcodebuild \
+  -exportArchive \
+  -archivePath build/SENSTA-1.2-4.xcarchive \
+  -exportPath build/AppStoreUpload-4 \
+  -exportOptionsPlist Config/ExportOptions-Upload.plist \
+  -allowProvisioningUpdates
+```
+
+같은 버전에서 다시 업로드해야 하면
 `CURRENT_PROJECT_VERSION`을 아직 사용하지 않은 번호로 올린다.
 
 ## App Store 표시 정보 초안

@@ -55,6 +55,9 @@ The iOS app should feel native to Apple platforms while preserving the product b
   toolchain is not a permanent release baseline.
 - Run `scripts/check-environment.sh` before project work. Once the Xcode project exists, run relevant unit/UI
   tests and both Debug and Release builds for meaningful changes.
+- When a new version is complete and its validation passes, archive it with the stable Xcode and upload the build to
+  App Store Connect without asking again (product owner's standing approval, 2026-12-29). This covers the build upload
+  only; the product owner enters store metadata, submits for review, and releases.
 - Test photo selection, HEIC/JPEG processing, Sign in with Apple, Google login, Keychain session restoration,
   APNs/FCM delivery, notification deep links, and account deletion on a physical iPhone before release.
 
